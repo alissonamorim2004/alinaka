@@ -44,7 +44,9 @@ src/
   lib/flags.ts          liga/desliga recursos (SHOW_3D_VIEWER)
   lib/limits.ts         limites de tamanho dos campos do pedido (espelho da create_order da 008)
   lib/api.ts            acesso a dados (Supabase ou local): produtos, pedidos, pagamento (createPaymentLink), acompanhar
-                        (trackOrder), fotos de referência, uploads. Flags onlinePaymentAvailable / referencePhotosEnabled
+                        (trackOrder), fotos de referência, uploads. Flags onlinePaymentAvailable / referencePhotosEnabled.
+                        rememberOrder/recallOrder: pedido completo no sessionStorage + cópia enxuta 24 h no localStorage
+                        (sem nome/endereço/e-mail/obs.) para a volta do MP em outra aba
   lib/files.ts          arquivos no modo local (IndexedDB, refs "local-file:") e redução de fotos
   lib/modelConvert.ts   .3mf/.stl/.glb -> .glb simplificado (só o painel carrega)
   lib/format.ts         BRL, faixa de preço por quantidade, telefone, photosLabel

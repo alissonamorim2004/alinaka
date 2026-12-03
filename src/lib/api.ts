@@ -337,8 +337,31 @@ export async function createPaymentLink(code: string): Promise<string> {
   return data.init_point;
 }
 
-/* Pedido recém-criado guardado na aba (sobrevive à ida e volta do Mercado Pago). */
+/*
+ * Pedido recém-criado, para a página /pedido/:code sobreviver à ida e volta do Mercado Pago.
+ * - sessionStorage (só a aba): o pedido completo.
+ * - localStorage (24 h, até 5 pedidos): cópia enxuta para quando a volta do MP abre em outra aba/janela.
+ *   Sem nome, e-mail, documento, endereço nem observações; o telefone fica porque é a chave do get_order_public.
+ */
 const sessionKey = (code: string) => `alinaka-pedido:${code}`;
+const RECENT_KEY = "alinaka-pedidos-recentes";
+const RECENT_TTL_MS = 24 * 60 * 60 * 1000;
+const RECENT_MAX = 5;
+
+interface RecentOrder {
+  savedAt: number;
+  order: Order;
+}
+
+function readRecent(): RecentOrder[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as RecentOrder[];
+    const now = Date.now();
+    return Array.isArray(list) ? list.filter((r) => r?.order?.code && now - r.savedAt < RECENT_TTL_MS) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function rememberOrder(order: Order) {
   try {
@@ -346,15 +369,24 @@ export function rememberOrder(order: Order) {
   } catch {
     /* sem sessionStorage (modo privado antigo): segue sem */
   }
+  try {
+    const slim: Order = { ...order, customer: { name: "", phone: order.customer.phone }, notes: undefined };
+    const list = readRecent().filter((r) => r.order.code !== order.code);
+    list.push({ savedAt: Date.now(), order: slim });
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(-RECENT_MAX)));
+  } catch {
+    /* sem localStorage: fica só a cópia da aba */
+  }
 }
 
 export function recallOrder(code: string): Order | null {
   try {
     const raw = sessionStorage.getItem(sessionKey(code));
-    return raw ? (JSON.parse(raw) as Order) : null;
+    if (raw) return JSON.parse(raw) as Order;
   } catch {
-    return null;
+    /* segue para a cópia enxuta */
   }
+  return readRecent().find((r) => r.order.code === code)?.order ?? null;
 }
 
 /* ------------------------------------------------------------------ */

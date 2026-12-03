@@ -28,8 +28,9 @@ export function orderMessage(order: Order): string {
     `Entrega: ${DELIVERY_OPTIONS[order.delivery].label}`,
     `*Total: ${formatBRL(order.total)}*${order.delivery === "envio" ? " + frete" : ""}`,
     "",
-    `Nome: ${order.customer.name}`,
   ];
+  // Sem nome quando a página veio da cópia enxuta (volta do Mercado Pago em outra aba).
+  if (order.customer.name) lines.push(`Nome: ${order.customer.name}`);
   if (order.customer.address) lines.push(`Endereço: ${order.customer.address}${order.customer.city ? ` — ${order.customer.city}` : ""}`);
   if (order.notes) lines.push(`Observações: ${order.notes}`);
   lines.push("", order.delivery === "envio" ? "Pode calcular o frete e me mandar o link de pagamento?" : "Como faço o pagamento?");
