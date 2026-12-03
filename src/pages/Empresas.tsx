@@ -92,7 +92,7 @@ export default function Empresas() {
           <span className="inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-brand">Para empresas</span>
           <h1 className="mt-4 text-4xl font-black leading-tight">Brindes personalizados com a sua marca.</h1>
           <p className="mt-4 text-lg text-ink/70">
-            Pedidos a partir de 50 unidades, com preço menor por peça conforme a quantidade. Emitimos nota fiscal.
+            Pedidos a partir de 50 unidades, com preço menor por peça conforme a quantidade.
           </p>
 
           <div className="mt-8 space-y-3">
@@ -107,7 +107,7 @@ export default function Empresas() {
             ))}
           </div>
 
-          <div className="mt-8 rounded-lg bg-surface p-5">
+          <div className="mt-8 rounded-xl bg-surface p-5 ring-1 ring-ink/5">
             <p className="font-extrabold">Datas para se programar</p>
             <p className="mt-1 text-sm text-ink/60">Feche o pedido com pelo menos 4 semanas de antecedência. A produção de cada data é limitada.</p>
           </div>

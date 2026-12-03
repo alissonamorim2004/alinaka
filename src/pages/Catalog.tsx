@@ -90,7 +90,7 @@ export default function Catalog() {
         </aside>
 
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-surface px-4 py-3">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-surface ring-1 ring-ink/5 px-4 py-3">
             <div className="lg:hidden">
               <h1 className="text-lg font-black leading-tight">{title}</h1>
               <p className="text-xs text-ink/55">{list.length} produtos</p>
@@ -117,7 +117,7 @@ export default function Catalog() {
           {loading ? (
             <p className="p-8 text-ink/50">Carregando…</p>
           ) : list.length === 0 ? (
-            <div className="rounded-xl bg-surface p-10 text-center">
+            <div className="rounded-xl bg-surface ring-1 ring-ink/5 p-10 text-center">
               <p className="text-lg font-black">Não encontramos nada com esse filtro.</p>
               <p className="mt-1 text-ink/60">Tudo aqui é feito sob encomenda — se você não achou, chama a gente no WhatsApp que a gente cria.</p>
               <Link to="/produtos" className="btn-soft mt-4">Ver todos os produtos</Link>

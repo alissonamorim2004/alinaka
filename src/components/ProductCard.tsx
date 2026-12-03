@@ -4,13 +4,11 @@ import type { Product } from "../types";
 import { formatBRL } from "../lib/format";
 import ProductImage from "./ProductImage";
 
+/** No máximo 1 selo por card: DESTAQUE > ATACADO. (Todo produto é personalizável, então isso não vira selo.) */
 export function productBadges(product: Product): { label: string; cls: string }[] {
-  const badges: { label: string; cls: string }[] = [];
-  if (product.featured) badges.push({ label: "MAIS PEDIDO", cls: "bg-brand text-white" });
-  if (product.tiers?.length) badges.push({ label: "ATACADO", cls: "bg-ink text-white" });
-  if (product.customization.text || product.customization.photoReference)
-    badges.push({ label: "PERSONALIZÁVEL", cls: "bg-surface text-brand ring-1 ring-brand/30" });
-  return badges.slice(0, 2);
+  if (product.featured) return [{ label: "DESTAQUE", cls: "bg-brand text-white" }];
+  if (product.tiers?.length) return [{ label: "ATACADO", cls: "bg-ink text-white" }];
+  return [];
 }
 
 export default function ProductCard({ product }: { product: Product }) {
@@ -20,7 +18,7 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       to={`/produto/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-ink/5 transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+      className="group flex flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-ink/5 transition hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] hover:ring-ink/10"
     >
       <div className="relative aspect-square overflow-hidden bg-cream">
         <ProductImage product={product} className="transition duration-300 group-hover:scale-[1.04]" />

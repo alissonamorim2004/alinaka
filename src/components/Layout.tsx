@@ -69,7 +69,8 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {isLocalMode && (
+      {/* Aviso só para quem desenvolve: em produção nunca aparece, mesmo sem Supabase. */}
+      {import.meta.env.DEV && isLocalMode && (
         <div className="bg-amber-300 px-4 py-1 text-center text-xs font-bold text-ink">
           Modo local — Supabase não configurado. Pedidos ficam salvos só neste navegador.
         </div>
@@ -190,7 +191,8 @@ export default function Layout() {
             <a href="https://instagram.com/alinaka3d" target="_blank" rel="noreferrer" className="flex items-center gap-2 text-ink/60 hover:text-brand"><Instagram size={16} /> @alinaka3d</a>
             <p className="flex items-center gap-2 text-ink/60"><MapPin size={16} /> Vilhena/RO</p>
             <div className="flex flex-wrap gap-1.5 pt-2">
-              {["Pix", "Visa", "Mastercard", "Elo"].map((p) => (
+              {/* TODO: voltar com "Visa", "Mastercard", "Elo" quando o pagamento com cartão (Mercado Pago) estiver integrado. */}
+              {["Pix"].map((p) => (
                 <span key={p} className="rounded border border-ink/15 px-2 py-0.5 text-[11px] font-extrabold text-ink/60">{p}</span>
               ))}
             </div>

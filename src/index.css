@@ -5,9 +5,9 @@
   --color-brand-dark: #b02a1e;
   --color-brand-soft: #fdecea;
   --color-ink: #1f1f1f;
-  --color-cream: #faf7f4;
-  --color-page: #ebe8e3;
-  --color-surface: #fbfaf7;
+  --color-cream: #fcf2e8;
+  --color-page: #fcf2e8;
+  --color-surface: #ffffff;
   --color-deal: #00a650;
   --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
@@ -39,7 +39,7 @@ body {
   @apply mb-1.5 block text-sm font-bold text-ink/80;
 }
 @utility card {
-  @apply rounded-xl bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)];
+  @apply rounded-xl bg-surface ring-1 ring-ink/5;
 }
 @utility no-scrollbar {
   scrollbar-width: none;

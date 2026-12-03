@@ -490,7 +490,7 @@ export default function ProductEditor() {
 
           <Card title="Vitrine">
             <Check checked={draft.active} onChange={(on) => set({ active: on })}>Mostrar na loja</Check>
-            <Check checked={!!draft.featured} onChange={(on) => set({ featured: on })}>Selo “Mais pedido” e destaque na página inicial</Check>
+            <Check checked={!!draft.featured} onChange={(on) => set({ featured: on })}>Selo “Destaque” e vitrine na página inicial (use em no máximo 3 produtos)</Check>
             <Field label="Ordem na vitrine (menor aparece primeiro)">
               <input className="input" type="number" value={draft.sort ?? 100} onChange={(e) => set({ sort: Number(e.target.value) })} />
             </Field>

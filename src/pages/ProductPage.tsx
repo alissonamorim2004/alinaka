@@ -19,11 +19,12 @@ import ProductCard, { productBadges } from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 import { categories } from "../data/catalog";
 import { formatBRL, unitPriceFor } from "../lib/format";
+import { SHOW_3D_VIEWER } from "../lib/flags";
 import { useProducts } from "../lib/useProducts";
 import { waLink } from "../lib/whatsapp";
 import { useCart } from "../store/cart";
 
-// three.js só é baixado quando o cliente abre o 3D
+// three.js só é baixado quando o cliente abre o 3D (e só se SHOW_3D_VIEWER estiver ligado)
 const Model3D = lazy(() => import("../components/Model3D"));
 
 const swatch: Record<string, string> = {
@@ -75,7 +76,8 @@ export default function ProductPage() {
   const textMissing = !!c.text?.required && text.trim() === "";
   const photos = [product.image, ...(product.gallery ?? [])].filter((x): x is string => !!x);
   const photoIdx = typeof view === "number" && view < photos.length ? view : 0;
-  const showThumbs = photos.length + (product.model ? 1 : 0) > 1;
+  const has3d = SHOW_3D_VIEWER && !!product.model;
+  const showThumbs = photos.length + (has3d ? 1 : 0) > 1;
   const related = products.filter((p) => p.id !== product.id && p.category === product.category)
     .concat(products.filter((p) => p.id !== product.id && p.category !== product.category))
     .slice(0, 5);
@@ -101,11 +103,11 @@ export default function ProductPage() {
         <span className="text-ink/70">{product.name}</span>
       </nav>
 
-      <div className="mt-3 grid gap-6 rounded-xl bg-surface p-4 md:p-6 grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_320px]">
+      <div className="mt-3 grid gap-6 rounded-xl bg-surface ring-1 ring-ink/5 p-4 md:p-6 grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_320px]">
         {/* Imagem */}
         <div className="min-w-0">
           <div className="relative aspect-square overflow-hidden rounded-lg bg-cream">
-            {view === "3d" && product.model ? (
+            {view === "3d" && has3d && product.model ? (
               <Suspense fallback={null}>
                 <Model3D url={product.model} color={selectedColor} doorText={c.text ? text : undefined} />
               </Suspense>
@@ -121,7 +123,7 @@ export default function ProductPage() {
                 ))}
               </div>
             )}
-            {product.model && view !== "3d" && (
+            {has3d && view !== "3d" && (
               <button
                 type="button"
                 onClick={() => setView("3d")}
@@ -144,7 +146,7 @@ export default function ProductPage() {
                   <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
                 </button>
               ))}
-              {product.model && (
+              {has3d && (
                 <button
                   type="button"
                   onClick={() => setView("3d")}
@@ -304,13 +306,13 @@ export default function ProductPage() {
         </aside>
       </div>
 
-      <section className="mt-4 rounded-xl bg-surface p-4 md:p-6">
+      <section className="mt-4 rounded-xl bg-surface ring-1 ring-ink/5 p-4 md:p-6">
         <h2 className="text-xl font-black">Descrição</h2>
         <p className="mt-3 max-w-3xl leading-relaxed text-ink/75">{product.description}</p>
       </section>
 
       {related.length > 0 && (
-        <section className="mt-4 rounded-xl bg-surface p-4 md:p-5">
+        <section className="mt-4 rounded-xl bg-surface ring-1 ring-ink/5 p-4 md:p-5">
           <h2 className="mb-4 text-xl font-black">Você também pode gostar</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {related.map((p) => <ProductCard key={p.id} product={p} />)}

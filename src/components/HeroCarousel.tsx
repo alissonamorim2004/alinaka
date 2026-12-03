@@ -61,7 +61,7 @@ export default function HeroCarousel() {
 
   return (
     <div
-      className="group relative h-[260px] overflow-hidden rounded-xl md:h-[340px]"
+      className="group relative h-[330px] overflow-hidden rounded-xl md:h-[340px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -69,11 +69,12 @@ export default function HeroCarousel() {
         <Link
           key={s.title}
           to={s.to}
-          className={`absolute inset-0 flex transition-opacity duration-700 ${s.bg} ${idx === i ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          className={`absolute inset-0 flex flex-col transition-opacity md:flex-row duration-700 ${s.bg} ${idx === i ? "opacity-100" : "pointer-events-none opacity-0"}`}
           aria-hidden={idx !== i}
           tabIndex={idx === i ? 0 : -1}
         >
-          <div className={`relative z-10 flex w-[58%] flex-col justify-center gap-2 p-6 md:w-1/2 md:p-12 ${s.dark ? "text-white" : "text-ink"}`}>
+          {/* Celular: imagem em cima e texto embaixo, sem sobrepor. Desktop: texto à esquerda, imagem à direita. */}
+          <div className={`relative z-10 order-2 flex flex-1 flex-col justify-center gap-1.5 px-5 pb-9 pt-1 md:order-none md:w-1/2 md:flex-none md:gap-2 md:p-12 ${s.dark ? "text-white" : "text-ink"}`}>
             <span className={`text-[11px] font-black uppercase tracking-wider md:text-xs ${s.dark ? "text-white/70" : "text-brand"}`}>{s.eyebrow}</span>
             <h2 className="text-2xl font-black leading-[1.05] md:text-5xl">{s.title}</h2>
             <p className={`hidden text-base md:block ${s.dark ? "text-white/80" : "text-ink/70"}`}>{s.text}</p>
@@ -81,10 +82,9 @@ export default function HeroCarousel() {
               {s.cta}
             </span>
           </div>
-          <div className="absolute inset-y-0 right-0 w-[55%]">
+          <div className="relative order-1 h-[150px] w-full shrink-0 md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[55%]">
             <img src={s.image} alt="" className={`h-full w-full ${s.imageClass ?? "object-contain p-4 md:p-6"}`} />
           </div>
-          {s.dark && <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent md:hidden" />}
         </Link>
       ))}
 

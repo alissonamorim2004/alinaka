@@ -173,7 +173,6 @@ export const products: Product[] = [
       text: { label: "Nome (opcional)", placeholder: "Ex.: Escola Sementinha", maxLength: 20, required: false },
       colors: STOCK_COLORS,
     },
-    featured: true,
     active: true,
   },
   {

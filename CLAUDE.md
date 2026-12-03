@@ -40,6 +40,7 @@ Toda a troca de modo fica em `src/lib/api.ts` — as páginas não sabem qual ba
 src/
   types.ts              tipos do domínio (Product, Order, CartItem...)
   data/catalog.ts       categorias, produtos de exemplo, opções de entrega
+  lib/flags.ts          liga/desliga recursos (SHOW_3D_VIEWER)
   lib/api.ts            acesso a dados (Supabase ou local), inclusive CRUD de produtos e upload de arquivos
   lib/files.ts          arquivos no modo local (IndexedDB, refs "local-file:") e redução de fotos
   lib/modelConvert.ts   .3mf/.stl/.glb -> .glb simplificado (só o painel carrega)
@@ -50,7 +51,7 @@ src/
   components/Model3D    visualizador 3D (three.js, lazy). Peça "cabine"/"cor" segue a cor escolhida; "cabine" ganha o nome na porta
   pages/admin/          ProductsAdmin (lista) e ProductEditor (/painel/produtos/:id)
   components/           Layout (header vermelho com busca + barra de categorias + footer), HeroCarousel,
-                        ProductCard (selos MAIS PEDIDO/ATACADO/PERSONALIZÁVEL), ProductImage, categoryIcons
+                        ProductCard (1 selo: DESTAQUE ou ATACADO), ProductImage, categoryIcons
   pages/                Home (banners, categorias, prateleiras), Catalog (busca ?q, categoria ?c, ?ordem, ?atacado),
                         ProductPage (imagem | personalização | caixa de compra), Cart, Checkout, OrderDone, Empresas, Admin
 supabase/
@@ -63,9 +64,18 @@ supabase/
 
 ## Visual
 
-Cara de marketplace (referência: Mercado Livre / Shopee), com a identidade da Alinaka: vermelho `#D7392B` no header,
-fundo cinza-claro `page`, cartões brancos, preço grande em preto, parcelamento e prazo em verde (`deal`).
-Não usar avaliações, estrelas, "X vendidos" ou depoimentos inventados — só com dados reais.
+Cara de marketplace (referência: Mercado Livre / Shopee), com a identidade da Alinaka (Instagram e panfleto): vermelho `#D7392B` no header,
+fundo creme `#fcf2e8` (`page`/`cream`), cartões brancos puros (`surface`) com borda sutil (`ring-1 ring-ink/5`) em vez de sombra pesada,
+preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás das fotos de produto é o mesmo creme, para casar com as fotos reais.
+
+- **Selos**: no máximo 1 por card (`productBadges`): "DESTAQUE" (featured) > "ATACADO" (tem faixas). Nada de "PERSONALIZÁVEL" (todo produto é).
+  `featured` em no máximo 3 produtos (hoje: caminhão, chaveiro com nome, cruz "Ele vive").
+- **Sem prova social inventada**: nada de "MAIS PEDIDO", "mais vendido", avaliações, estrelas, "X vendidos" ou depoimentos sem dados reais.
+- **Sem promessa que ainda não cumprimos**: nada de "nota fiscal" (vendemos no CPF) nem bandeiras de cartão no rodapé antes do pagamento
+  com cartão estar integrado (há um TODO no `Layout.tsx`).
+- **3D desligado**: `SHOW_3D_VIEWER = false` em `src/lib/flags.ts` até termos o modelo final do caminhão. O `Model3D` continua
+  carregado só por import dinâmico (o painel usa para a prévia).
+- A faixa amarela "Modo local" só aparece em desenvolvimento (`import.meta.env.DEV`).
 
 ## Regras de negócio que não podem quebrar
 
