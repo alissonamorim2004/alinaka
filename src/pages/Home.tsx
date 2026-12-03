@@ -17,6 +17,15 @@ const categoryImage: Record<string, string> = {
   decoracao: "/img/placa-porta.svg",
 };
 
+// Classes escritas por extenso para o Tailwind encontrar no build
+const SHELF_COLS: Record<number, string> = {
+  1: "lg:grid-cols-1",
+  2: "lg:grid-cols-2",
+  3: "lg:grid-cols-3",
+  4: "lg:grid-cols-4",
+  5: "lg:grid-cols-5",
+};
+
 function Shelf({ title, to, products }: { title: string; to: string; products: Product[] }) {
   if (products.length === 0) return null;
   return (
@@ -28,8 +37,8 @@ function Shelf({ title, to, products }: { title: string; to: string; products: P
             Ver todos <ChevronRight size={16} />
           </Link>
         </div>
-        {/* Até 4 itens: 4 colunas no desktop (sem buraco no fim); 5 ou mais: 5 colunas */}
-        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${products.length <= 4 ? "lg:grid-cols-4" : "lg:grid-cols-5"}`}>
+        {/* Desktop: uma coluna por item, até 5 (3 itens = 3 colunas), sem espaço vazio à direita */}
+        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${SHELF_COLS[Math.min(products.length, 5)]}`}>
           {products.slice(0, 5).map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
