@@ -169,7 +169,8 @@ Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das
    O CRUD de produtos (fotos, galeria, modelo 3D, faixas, personalização) já está pronto.
 4. **Ligar o pagamento e os avisos**: rodar 004–009, publicar `mp-criar-preferencia`, `mp-webhook` e `limpar-referencias`, configurar secrets e o webhook
    no Mercado Pago, testar com credenciais de teste, montar os fluxos `pedido_novo`/`pedido_pago` no n8n (passo a passo no README).
-5. **Prévia ao compartilhar no WhatsApp**: como é SPA, todas as páginas têm a mesma prévia. Para os links de produto
+5. **Prévia ao compartilhar no WhatsApp**: como é SPA, todas as páginas têm a mesma prévia (tags OG no `index.html`,
+   imagem `public/og-alinaka.png` 1200×630, URL absoluta em `alinaka.vercel.app` — trocar pelo domínio próprio quando houver). Para os links de produto
    aparecerem com foto e preço nos grupos de caminhoneiros, gerar páginas estáticas por produto no build (prerender)
    ou servir as meta tags OG por uma função no host.
 6. **Frete** para outras cidades (Melhor Envio ou Correios) — hoje é "a combinar".
