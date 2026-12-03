@@ -26,3 +26,6 @@ export function formatPhone(value: string): string {
   if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
+
+/** "1 foto de referência" / "3 fotos de referência" */
+export const photosLabel = (n: number) => `${n} ${n === 1 ? "foto" : "fotos"} de referência`;

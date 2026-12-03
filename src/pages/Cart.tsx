@@ -1,7 +1,7 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import ProductImage from "../components/ProductImage";
-import { formatBRL, unitPriceFor } from "../lib/format";
+import { formatBRL, unitPriceFor, photosLabel } from "../lib/format";
 import { useProducts } from "../lib/useProducts";
 import { useCart } from "../store/cart";
 
@@ -45,7 +45,12 @@ export default function Cart() {
                   </button>
                 </div>
                 <p className="text-sm text-ink/60">
-                  {[item.customization.text && `“${item.customization.text}”`, item.customization.color, item.customization.notes]
+                  {[
+                    item.customization.text && `“${item.customization.text}”`,
+                    item.customization.color,
+                    item.customization.notes,
+                    item.customization.images?.length && `📷 ${photosLabel(item.customization.images.length)}`,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DELIVERY_OPTIONS } from "../data/catalog";
-import { createOrder } from "../lib/api";
+import { createOrder, onlinePaymentAvailable, rememberOrder } from "../lib/api";
 import { formatBRL, formatPhone, onlyDigits, unitPriceFor } from "../lib/format";
 import { useProducts } from "../lib/useProducts";
 import { useCart } from "../store/cart";
@@ -59,6 +59,7 @@ export default function Checkout() {
         },
         products,
       );
+      rememberOrder(order);
       clear();
       navigate(`/pedido/${order.code}`, { state: { order } });
     } catch (err) {
@@ -141,7 +142,11 @@ export default function Checkout() {
           <div className="flex justify-between border-t border-ink/10 pt-2 text-lg"><span className="font-black text-ink">Total</span><span className="font-black text-brand">{formatBRL(subtotal + fee)}</span></div>
         </div>
         <p className="mt-4 text-xs text-ink/50">
-          Pagamento por Pix ou cartão. Depois de enviar, você confirma o pedido com a gente no WhatsApp.
+          {delivery === "envio"
+            ? "Depois de enviar, a gente calcula o frete e te manda o link de pagamento pelo WhatsApp."
+            : onlinePaymentAvailable
+              ? "Depois de enviar, você paga por Pix ou cartão no Mercado Pago (ou combina pelo WhatsApp)."
+              : "Depois de enviar, você confirma o pedido com a gente no WhatsApp para combinar o pagamento."}
         </p>
         {error && <p className="mt-4 rounded-xl bg-brand-soft p-3 text-sm font-bold text-brand">{error}</p>}
         <button type="submit" className="btn-primary mt-4 w-full" disabled={sending}>

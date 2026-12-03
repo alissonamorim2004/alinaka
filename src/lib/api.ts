@@ -7,6 +7,7 @@ import type {
   OrderItemSnapshot,
   OrderStatus,
   Product,
+  PublicOrder,
   QuoteRequest,
 } from "../types";
 import { LOCAL_FILE_PREFIX, putLocalFile, resolveLocalUrl } from "./files";
@@ -263,6 +264,127 @@ function readLocalOrders(): Order[] {
   } catch {
     return [];
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Acompanhar pedido (sem login)                                      */
+/* ------------------------------------------------------------------ */
+
+/** Dígitos do telefone, sem o 55 do início. */
+const phoneKey = (phone: string) => phone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+
+/**
+ * Status do pedido para o cliente. Só devolve se o WhatsApp bater com o do pedido; senão, null.
+ * Supabase: função get_order_public (006_acompanhar_pedido.sql). Local: pedidos do localStorage.
+ */
+export async function trackOrder(code: string, phone: string): Promise<PublicOrder | null> {
+  const c = code.trim().toUpperCase();
+  const p = phoneKey(phone);
+  if (!c || p.length < 10) return null;
+
+  if (!supabase) {
+    const o = readLocalOrders().find((x) => x.code.toUpperCase() === c && phoneKey(x.customer.phone) === p);
+    return o
+      ? {
+          code: o.code,
+          status: o.status,
+          createdAt: o.createdAt,
+          delivery: o.delivery,
+          total: o.total,
+          items: o.items.map((i) => ({ name: i.name, quantity: i.quantity })),
+        }
+      : null;
+  }
+
+  const { data, error } = await supabase.rpc("get_order_public", { p_code: c, p_phone: p });
+  if (error) throw new Error("Não foi possível consultar o pedido agora. Tente de novo em instantes.");
+  const r = Array.isArray(data) ? data[0] : data;
+  if (!r) return null;
+  return {
+    code: r.code,
+    status: r.status,
+    createdAt: r.created_at,
+    paidAt: r.paid_at ?? undefined,
+    delivery: r.delivery,
+    total: Number(r.total),
+    items: r.items ?? [],
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Pagamento (Mercado Pago Checkout Pro)                              */
+/* ------------------------------------------------------------------ */
+
+/** Pagamento online só existe com backend. No modo local o pedido segue pelo WhatsApp. */
+export const onlinePaymentAvailable = !!supabase;
+
+/**
+ * Pede ao servidor um link de pagamento do Mercado Pago para o pedido.
+ * Só o código vai: o valor cobrado sai do pedido salvo pela create_order.
+ */
+export async function createPaymentLink(code: string): Promise<string> {
+  if (!supabase) throw new Error("Pagamento online indisponível.");
+  const { data, error } = await supabase.functions.invoke<{ init_point?: string; error?: string }>("mp-criar-preferencia", {
+    body: { code },
+  });
+  if (error) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const msg = await (error as any).context?.json?.().then((b: { error?: string }) => b?.error).catch(() => null);
+    throw new Error(msg || "Não foi possível abrir o pagamento agora. Tente de novo ou fale no WhatsApp.");
+  }
+  if (!data?.init_point) throw new Error(data?.error || "Não foi possível abrir o pagamento agora.");
+  return data.init_point;
+}
+
+/* Pedido recém-criado guardado na aba (sobrevive à ida e volta do Mercado Pago). */
+const sessionKey = (code: string) => `alinaka-pedido:${code}`;
+
+export function rememberOrder(order: Order) {
+  try {
+    sessionStorage.setItem(sessionKey(order.code), JSON.stringify(order));
+  } catch {
+    /* sem sessionStorage (modo privado antigo): segue sem */
+  }
+}
+
+export function recallOrder(code: string): Order | null {
+  try {
+    const raw = sessionStorage.getItem(sessionKey(code));
+    return raw ? (JSON.parse(raw) as Order) : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Fotos de referência (bucket privado "referencias")                 */
+/* ------------------------------------------------------------------ */
+
+/** Upload de foto de referência só com backend. No modo local o cliente manda pelo WhatsApp. */
+export const referencePhotosEnabled = !!supabase;
+
+const REF_BUCKET = "referencias";
+
+/** Sobe a foto (já reduzida, JPEG) e devolve o caminho "referencias/<uuid>.jpg" para guardar no pedido. */
+export async function uploadReferencePhoto(blob: Blob): Promise<string> {
+  if (!supabase) throw new Error("Envio de fotos indisponível. Mande as fotos pelo WhatsApp.");
+  const name = `${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(REF_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
+  if (error) throw new Error("Não foi possível enviar a foto. Tente de novo ou mande pelo WhatsApp.");
+  return `${REF_BUCKET}/${name}`;
+}
+
+/** Painel: URLs assinadas (1 hora) para ver as fotos. Devolve { caminho: url }. */
+export async function referencePhotoUrls(paths: string[]): Promise<Record<string, string>> {
+  if (!supabase || paths.length === 0) return {};
+  const names = paths.map((p) => p.slice(`${REF_BUCKET}/`.length));
+  const { data, error } = await supabase.storage.from(REF_BUCKET).createSignedUrls(names, 3600);
+  if (error) throw error;
+  const out: Record<string, string> = {};
+  (data ?? []).forEach((d, i) => {
+    if (d.signedUrl) out[paths[i]] = d.signedUrl;
+  });
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

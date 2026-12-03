@@ -66,7 +66,7 @@ create table if not exists orders (
   subtotal numeric(10,2) not null,
   total numeric(10,2) not null,
   notes text,
-  payment_provider text,               -- 'asaas', 'mercadopago', 'manual'...
+  payment_provider text,               -- 'mercadopago', 'manual'...
   payment_id text,
   paid_at timestamptz
 );
@@ -102,78 +102,9 @@ drop trigger if exists orders_touch on orders;
 create trigger orders_touch before update on orders for each row execute function touch_updated_at();
 
 -- ---------------------------------------------------------------------
--- create_order: o site chama esta função. Ela busca o preço no banco,
--- aplica a faixa por quantidade e calcula o total — o navegador não
--- consegue mandar preço adulterado.
+-- create_order (cálculo do preço no servidor) fica em 005_referencias.sql,
+-- que é a versão atual (valida também as fotos de referência). Rode todas as migrations em ordem.
 -- ---------------------------------------------------------------------
-create or replace function create_order(
-  p_customer jsonb,
-  p_delivery text,
-  p_items jsonb,
-  p_notes text default null
-) returns orders
-language plpgsql security definer set search_path = public as $$
-declare
-  v_item jsonb;
-  v_product products;
-  v_qty int;
-  v_unit numeric(10,2);
-  v_items jsonb := '[]'::jsonb;
-  v_subtotal numeric(10,2) := 0;
-  v_fee numeric(10,2);
-  v_order orders;
-begin
-  if coalesce(trim(p_customer->>'name'), '') = '' or length(regexp_replace(coalesce(p_customer->>'phone',''), '\D', '', 'g')) < 10 then
-    raise exception 'Nome e WhatsApp são obrigatórios';
-  end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
-    raise exception 'Carrinho vazio';
-  end if;
-  if jsonb_array_length(p_items) > 50 then
-    raise exception 'Itens demais no pedido';
-  end if;
-
-  v_fee := case p_delivery
-    when 'retirada' then 0
-    when 'entrega_vilhena' then 10
-    when 'envio' then 0          -- frete combinado depois
-    else null end;
-  if v_fee is null then raise exception 'Forma de entrega inválida'; end if;
-
-  for v_item in select * from jsonb_array_elements(p_items) loop
-    select * into v_product from products where id = v_item->>'product_id' and active;
-    if not found then raise exception 'Produto indisponível: %', v_item->>'product_id'; end if;
-
-    v_qty := (v_item->>'quantity')::int;
-    if v_qty is null or v_qty < 1 or v_qty > 5000 then raise exception 'Quantidade inválida'; end if;
-
-    -- maior faixa cujo mínimo <= quantidade; senão preço normal
-    select coalesce(
-      (select (t->>'price')::numeric from jsonb_array_elements(coalesce(v_product.tiers, '[]'::jsonb)) t
-        where (t->>'min')::int <= v_qty order by (t->>'min')::int desc limit 1),
-      v_product.price) into v_unit;
-
-    v_subtotal := v_subtotal + v_unit * v_qty;
-    v_items := v_items || jsonb_build_object(
-      'product_id', v_product.id,
-      'name', v_product.name,
-      'quantity', v_qty,
-      'unit_price', v_unit,
-      'customization', coalesce(v_item->'customization', '{}'::jsonb)
-    );
-  end loop;
-
-  insert into orders (code, customer, delivery, delivery_fee, items, subtotal, total, notes)
-  values (
-    'ALN-' || to_char(now() at time zone 'America/Porto_Velho', 'YYMMDD') || '-' || nextval('order_seq'),
-    p_customer, p_delivery, v_fee, v_items, v_subtotal, v_subtotal + v_fee, nullif(trim(p_notes), '')
-  )
-  returning * into v_order;
-
-  return v_order;
-end $$;
-
-grant execute on function create_order(jsonb, text, jsonb, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- RLS

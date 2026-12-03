@@ -1,5 +1,4 @@
 import {
-  Camera,
   Check,
   ChevronRight,
   CreditCard,
@@ -17,6 +16,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ProductCard, { productBadges } from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
+import ReferencePhotos from "../components/ReferencePhotos";
 import { categories } from "../data/catalog";
 import { formatBRL, unitPriceFor } from "../lib/format";
 import { SHOW_3D_VIEWER } from "../lib/flags";
@@ -46,6 +46,9 @@ export default function ProductPage() {
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
   const [added, setAdded] = useState(false);
+  const [refPhotos, setRefPhotos] = useState<string[]>([]);
+  const [refBusy, setRefBusy] = useState(false);
+  const [refWait, setRefWait] = useState(false);
   // Índice da foto exibida, ou "3d"
   const [view, setView] = useState<number | "3d">(0);
 
@@ -56,6 +59,7 @@ export default function ProductPage() {
     setNotes("");
     setTouched(false);
     setAdded(false);
+    setRefWait(false);
     setView(0);
   }, [slug]);
 
@@ -84,11 +88,17 @@ export default function ProductPage() {
 
   function handleAdd(goToCart: boolean) {
     setTouched(true);
-    if (!product || textMissing) {
+    setRefWait(refBusy);
+    if (!product || textMissing || refBusy) {
       document.getElementById("personalizacao")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    add(product.id, quantity, { text: text.trim() || undefined, color: selectedColor, notes: notes.trim() || undefined });
+    add(product.id, quantity, {
+      text: text.trim() || undefined,
+      color: selectedColor,
+      notes: notes.trim() || undefined,
+      images: refPhotos.length ? refPhotos : undefined,
+    });
     if (goToCart) navigate("/carrinho");
     else setAdded(true);
   }
@@ -245,9 +255,9 @@ export default function ProductPage() {
             )}
 
             {c.photoReference && (
-              <div className="flex gap-3 rounded-lg bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
-                <Camera className="shrink-0 text-amber-600" size={20} />
-                <p>Depois de finalizar, mande as fotos de referência no WhatsApp com o número do pedido.</p>
+              <div>
+                <ReferencePhotos resetKey={product.id} onChange={setRefPhotos} onBusyChange={(b) => { setRefBusy(b); if (!b) setRefWait(false); }} />
+                {refWait && refBusy && <p className="mt-2 text-xs font-bold text-brand">Espere as fotos terminarem de enviar.</p>}
               </div>
             )}
 

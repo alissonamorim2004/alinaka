@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import Layout from "./components/Layout";
 import Cart from "./pages/Cart";
 import Catalog from "./pages/Catalog";
+import Acompanhar from "./pages/Acompanhar";
 import Checkout from "./pages/Checkout";
 import Empresas from "./pages/Empresas";
 import Home from "./pages/Home";
@@ -49,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="carrinho" element={<Cart />} />
           <Route path="finalizar" element={<Checkout />} />
           <Route path="pedido/:code" element={<OrderDone />} />
+          <Route path="acompanhar" element={<Acompanhar />} />
           <Route path="empresas" element={<Empresas />} />
           <Route path="painel" element={adminPage("pedidos")} />
           <Route path="painel/produtos" element={adminPage("produtos")} />

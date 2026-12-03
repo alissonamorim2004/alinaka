@@ -1,9 +1,9 @@
-import { LogOut, MessageCircle, Package, ReceiptText, RefreshCw } from "lucide-react";
+import { LogOut, MessageCircle, Package, ReceiptText, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { NavLink } from "react-router-dom";
 import { DELIVERY_OPTIONS } from "../data/catalog";
-import { fetchOrders, updateOrderStatus } from "../lib/api";
+import { fetchOrders, referencePhotoUrls, updateOrderStatus } from "../lib/api";
 import { formatBRL } from "../lib/format";
 import { supabase } from "../lib/supabase";
 import type { Order, OrderStatus } from "../types";
@@ -84,11 +84,20 @@ function Orders() {
   const [filter, setFilter] = useState<OrderStatus | "todos">("todos");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Fotos de referência: URLs assinadas (1 h), renovadas a cada "Atualizar"
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [zoom, setZoom] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
     fetchOrders()
-      .then(setOrders)
+      .then((list) => {
+        setOrders(list);
+        const paths = list.flatMap((o) => o.items.flatMap((i) => i.customization.images ?? []));
+        return referencePhotoUrls(paths)
+          .then(setPhotoUrls)
+          .catch(() => setError("Não foi possível carregar as fotos de referência."));
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -159,6 +168,19 @@ function Orders() {
                       <span className="text-ink/60">
                         {[i.customization.text && ` “${i.customization.text}”`, i.customization.color, i.customization.notes].filter(Boolean).join(" · ")}
                       </span>
+                      {!!i.customization.images?.length && (
+                        <span className="mt-1.5 flex gap-1.5">
+                          {i.customization.images.map((p) =>
+                            photoUrls[p] ? (
+                              <button key={p} type="button" onClick={() => setZoom(photoUrls[p])} className="h-14 w-14 overflow-hidden rounded-md bg-cream ring-1 ring-ink/10 hover:ring-brand" aria-label="Ampliar foto de referência">
+                                <img src={photoUrls[p]} alt="" className="h-full w-full object-cover" loading="lazy" />
+                              </button>
+                            ) : (
+                              <span key={p} className="flex h-14 w-14 items-center justify-center rounded-md bg-cream text-[10px] text-ink/40 ring-1 ring-ink/10">foto</span>
+                            ),
+                          )}
+                        </span>
+                      )}
                     </li>
                   ))}
                   {o.notes && <li className="text-ink/60">Obs.: {o.notes}</li>}
@@ -183,7 +205,24 @@ function Orders() {
           ))}
         </div>
       )}
+      {zoom && <PhotoZoom url={zoom} onClose={() => setZoom(null)} />}
     </section>
+  );
+}
+
+function PhotoZoom({ url, onClose }: { url: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose} role="dialog" aria-label="Foto de referência">
+      <img src={url} alt="Foto de referência" className="max-h-full max-w-full rounded-lg object-contain" />
+      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/90 p-2 text-ink" aria-label="Fechar">
+        <X size={20} />
+      </button>
+    </div>
   );
 }
 

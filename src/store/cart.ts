@@ -11,7 +11,7 @@ interface CartState {
 }
 
 const keyFor = (productId: string, c: CartCustomization) =>
-  [productId, c.text ?? "", c.color ?? "", c.notes ?? ""].join("|");
+  [productId, c.text ?? "", c.color ?? "", c.notes ?? "", (c.images ?? []).join(",")].join("|");
 
 export const useCart = create<CartState>()(
   persist(

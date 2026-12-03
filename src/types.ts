@@ -24,7 +24,7 @@ export interface Customization {
   text?: { label: string; placeholder?: string; maxLength: number; required: boolean };
   /** Cores disponíveis (filamentos em estoque). */
   colors?: string[];
-  /** Pede foto de referência (ex.: o caminhão do cliente) — enviada pelo WhatsApp. */
+  /** Pede foto de referência (ex.: o caminhão do cliente): upload no pedido (Supabase) ou pelo WhatsApp (modo local). */
   photoReference?: boolean;
 }
 
@@ -61,6 +61,8 @@ export interface CartCustomization {
   text?: string;
   color?: string;
   notes?: string;
+  /** Fotos de referência: caminhos no bucket privado ("referencias/<uuid>.jpg"), nunca URL pública. */
+  images?: string[];
 }
 
 export interface CartItem {
@@ -124,4 +126,15 @@ export interface QuoteRequest {
   message?: string;
   /** Links das imagens enviadas (logo, referência). */
   images?: string[];
+}
+
+/** O que a página de acompanhamento pode ver de um pedido (sem endereço, e-mail nem fotos). */
+export interface PublicOrder {
+  code: string;
+  status: OrderStatus;
+  createdAt: string;
+  paidAt?: string;
+  delivery: DeliveryMethod;
+  total: number;
+  items: { name: string; quantity: number }[];
 }

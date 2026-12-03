@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   MapPin,
   MessageCircle,
+  PackageSearch,
   PawPrint,
   Search,
   ShoppingCart,
@@ -112,6 +113,13 @@ export default function Layout() {
                   <span className="block font-extrabold">WhatsApp</span>
                 </span>
               </a>
+              <Link to="/acompanhar" className="flex items-center gap-2 rounded-lg px-2 py-2 text-white transition hover:bg-white/10 md:px-3" aria-label="Acompanhar pedido">
+                <PackageSearch size={24} />
+                <span className="hidden text-left text-xs leading-tight md:block">
+                  <span className="block text-white/75">Acompanhar</span>
+                  <span className="block font-extrabold">pedido</span>
+                </span>
+              </Link>
               <Link to="/carrinho" className="relative flex items-center gap-2 rounded-lg px-3 py-2 text-white transition hover:bg-white/10" aria-label="Carrinho">
                 <span className="relative">
                   <ShoppingCart size={26} />
@@ -184,6 +192,7 @@ export default function Layout() {
             <Link to="/empresas" className="block text-ink/60 hover:text-brand">Brindes para empresas</Link>
             <Link to="/empresas" className="block text-ink/60 hover:text-brand">Escolas e igrejas</Link>
             <Link to="/carrinho" className="block text-ink/60 hover:text-brand">Meu carrinho</Link>
+            <Link to="/acompanhar" className="block text-ink/60 hover:text-brand">Acompanhar pedido</Link>
           </div>
           <div className="space-y-2 text-sm">
             <p className="font-extrabold">Atendimento</p>
