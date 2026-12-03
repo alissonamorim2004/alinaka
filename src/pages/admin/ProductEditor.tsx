@@ -15,6 +15,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { categories, STOCK_COLORS } from "../../data/catalog";
 import { deleteProduct, fetchAllProducts, saveProduct, uploadProductFile } from "../../lib/api";
+import { LIMITS } from "../../lib/limits";
 import { resizeImage } from "../../lib/files";
 import { formatBRL } from "../../lib/format";
 import { invalidateProducts } from "../../lib/useProducts";
@@ -328,7 +329,7 @@ export default function ProductEditor() {
                   <input className="input" value={text.placeholder ?? ""} onChange={(e) => setCustom({ text: { ...text, placeholder: e.target.value } })} placeholder="Ex.: João & Maria" />
                 </Field>
                 <Field label="Máximo de letras">
-                  <input className="input" type="number" min={1} max={200} value={text.maxLength} onChange={(e) => setCustom({ text: { ...text, maxLength: Math.max(1, Number(e.target.value)) } })} />
+                  <input className="input" type="number" min={1} max={LIMITS.text} value={text.maxLength} onChange={(e) => setCustom({ text: { ...text, maxLength: Math.min(LIMITS.text, Math.max(1, Number(e.target.value))) } })} />
                 </Field>
                 <div className="flex items-end pb-3">
                   <Check checked={text.required} onChange={(on) => setCustom({ text: { ...text, required: on } })}>Obrigatório</Check>

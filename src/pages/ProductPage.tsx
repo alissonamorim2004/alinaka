@@ -20,6 +20,7 @@ import ReferencePhotos from "../components/ReferencePhotos";
 import { categories } from "../data/catalog";
 import { formatBRL, unitPriceFor } from "../lib/format";
 import { SHOW_3D_VIEWER } from "../lib/flags";
+import { LIMITS } from "../lib/limits";
 import { useProducts } from "../lib/useProducts";
 import { waLink } from "../lib/whatsapp";
 import { useCart } from "../store/cart";
@@ -78,6 +79,8 @@ export default function ProductPage() {
   const unit = unitPriceFor(product, quantity);
   const total = unit * quantity;
   const textMissing = !!c.text?.required && text.trim() === "";
+  // Limite do produto, nunca acima do que o servidor aceita
+  const textMax = Math.min(c.text?.maxLength ?? LIMITS.text, LIMITS.text);
   const photos = [product.image, ...(product.gallery ?? [])].filter((x): x is string => !!x);
   const photoIdx = typeof view === "number" && view < photos.length ? view : 0;
   const has3d = SHOW_3D_VIEWER && !!product.model;
@@ -223,13 +226,13 @@ export default function ProductPage() {
                   id="text"
                   className={`input ${touched && textMissing ? "border-brand ring-2 ring-brand/20" : ""}`}
                   value={text}
-                  maxLength={c.text.maxLength}
+                  maxLength={textMax}
                   placeholder={c.text.placeholder}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <div className="mt-1 flex justify-between text-xs text-ink/50">
                   <span>{touched && textMissing && <span className="font-bold text-brand">Preencha para continuar.</span>}</span>
-                  <span>{text.length}/{c.text.maxLength}</span>
+                  <span>{text.length}/{textMax}</span>
                 </div>
               </div>
             )}
@@ -263,7 +266,7 @@ export default function ProductPage() {
 
             <div>
               <label className="label" htmlFor="notes">Observações (opcional)</label>
-              <textarea id="notes" className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Algum detalhe que a gente precisa saber?" />
+              <textarea id="notes" className="input min-h-20" maxLength={LIMITS.itemNotes} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Algum detalhe que a gente precisa saber?" />
             </div>
           </div>
         </div>

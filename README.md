@@ -25,8 +25,10 @@ O painel de pedidos fica em `/painel`.
    | `005_referencias.sql` | bucket **privado** `referencias` (fotos dos clientes) e a função `create_order` |
    | `006_acompanhar_pedido.sql` | função `get_order_public` da página /acompanhar |
    | `007_avisos_n8n.sql` | tabela `settings` e aviso de pedido novo para o n8n (`pg_net`) |
+   | `008_limites_pedido.sql` | versão atual da `create_order` (limites de tamanho, só chaves conhecidas) e coluna `cancel_reason` |
+   | `009_limpeza_referencias.sql` | limpeza semanal das fotos de referência órfãs (`pg_cron`) |
 
-   Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`).
+   Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
 3. Em **Authentication → Users**, crie o usuário de vocês (e-mail e senha). Copie o UUID e rode:
    ```sql
    insert into admins (user_id) values ('UUID-DO-USUARIO');
@@ -57,10 +59,14 @@ não tem pagamento online: o cliente manda no WhatsApp e vocês respondem com o 
    Escolha pagamentos online / **Checkout Pro**.
 2. Na aplicação, abra **Credenciais de teste** e copie o **Access Token** (para testar). Depois, em **Credenciais de produção**,
    copie o Access Token de produção (`APP_USR-...`). Esse token é secreto: só vai nos secrets do Supabase, nunca no front.
-3. Na aplicação, abra **Webhooks → Configurar notificações**:
-   - URL: `https://SEU-PROJETO.supabase.co/functions/v1/mp-webhook` (a mesma para teste e produção);
+3. **Cadastre o webhook no painel (obrigatório).** Em **Suas integrações → (sua aplicação) → Webhooks → Configurar notificações**:
+   - URL: `https://SEU-PROJETO.supabase.co/functions/v1/mp-webhook` (preencha a de teste e a de produção com a mesma URL);
    - evento: **Pagamentos**;
-   - salve e copie a **assinatura secreta**: ela é o `MP_WEBHOOK_SECRET`.
+   - salve. A **assinatura secreta** aparece nessa mesma tela, e é ela o `MP_WEBHOOK_SECRET`. Ela só existe depois
+     de cadastrar o webhook aqui; sem ela, a `mp-webhook` recusa todas as notificações.
+
+   A preferência também manda essa URL em `notification_url`, mas é o cadastro no painel que gera a assinatura e ativa os
+   avisos de estorno e chargeback. Na mesma tela, **Simular notificação** manda um teste.
 4. Parcelamento: a preferência limita as parcelas ao maior `max_installments` dos produtos do pedido. Se as parcelas devem sair
    **sem juros** para o cliente, configure o parcelamento sem juros na conta do Mercado Pago (senão o MP cobra juros do comprador).
 
@@ -88,6 +94,45 @@ Com o Access Token **de teste**, faça um pedido, clique em pagar e use um compr
 no painel de desenvolvedor). Ao aprovar, o pedido deve mudar para "Pago" no `/painel` em poucos segundos. Os logs ficam em
 Supabase → Edge Functions → `mp-webhook` → Logs. Depois troque `MP_ACCESS_TOKEN` pelo de produção.
 
+Se o pedido não virar "Pago", procure nos logs por `mp-webhook: assinatura recusada`. A linha mostra o motivo
+(`MP_WEBHOOK_SECRET não configurado`, `sem header x-signature`, `assinatura não confere…`), o `type`, o `data.id` e o
+`x-request-id`, sem nenhum dado do cliente. "Assinatura não confere" quase sempre é `MP_WEBHOOK_SECRET` errado, ou de outra aplicação.
+
+### Estorno e chargeback
+
+Quando um pagamento que já tinha pagado um pedido volta como `refunded` (estorno), `charged_back` (contestação no cartão) ou
+`cancelled`:
+- pedido **pago** ou **em produção** → vira **cancelado**, o motivo vai para `orders.cancel_reason` (aparece no card do `/painel`)
+  e o n8n recebe `pedido_estornado`;
+- pedido **pronto**, **enviado** ou **entregue** → o status **não muda**; o motivo é gravado e o n8n recebe `pedido_estornado`
+  (com `status_changed: false`) para vocês tratarem à mão.
+
+Só conta o pagamento que pagou o pedido (`orders.payment_id`). Um Pix antigo que expirou não cancela um pedido já pago por outro pagamento.
+O aviso sai uma vez só, mesmo que o Mercado Pago reenvie a notificação.
+
+## Limpeza das fotos órfãs
+
+Foto enviada na página do produto que nunca entrou num pedido (o cliente desistiu) é apagada depois de 7 dias.
+Toda segunda às 06:00 UTC (02:00 em Vilhena), o `pg_cron` chama a edge function `limpar-referencias`. Ela pergunta ao banco
+(`orphan_reference_photos`) quais arquivos têm mais de 7 dias e não aparecem em nenhum pedido, e apaga pela API do Storage.
+
+```bash
+supabase secrets set CRON_SECRET=um-segredo-longo-e-aleatorio
+supabase functions deploy limpar-referencias --no-verify-jwt
+```
+
+```sql
+-- no SQL Editor, depois de rodar a 009
+insert into settings (key, value) values
+  ('limpeza_referencias_url', 'https://SEU-PROJETO.supabase.co/functions/v1/limpar-referencias'),
+  ('cron_secret', 'o-mesmo-valor-do-CRON_SECRET')
+on conflict (key) do update set value = excluded.value;
+```
+
+Para ver o que seria apagado sem apagar nada: `POST .../limpar-referencias?dry=1` com o header `x-cron-secret`.
+Se a foto de um carrinho antigo já tiver sido apagada, a `create_order` recusa com "Uma foto de referência expirou. Remova o item
+do carrinho e adicione de novo com as fotos."
+
 ## Fotos de referência
 
 Em produtos com "pede foto de referência" (caminhão, pet), o cliente envia até 3 fotos na página do produto. Elas são reduzidas no
@@ -109,6 +154,7 @@ O site não manda WhatsApp. Ele manda eventos para um webhook do n8n, e o fluxo 
 |---|---|---|
 | `pedido_novo` | trigger no banco (`007_avisos_n8n.sql`, via `pg_net`) | logo depois de inserir o pedido |
 | `pedido_pago` | edge function `mp-webhook` | quando o Mercado Pago aprova o pagamento |
+| `pedido_estornado` | edge function `mp-webhook` | estorno, chargeback ou cancelamento de um pagamento que já tinha pagado o pedido |
 
 Configurar a URL do `pedido_novo` (SQL Editor). Sem ela, o trigger não faz nada e nunca atrapalha o pedido:
 
@@ -160,6 +206,9 @@ No `pedido_pago`, `type` é `"pedido_pago"` e o `order` já vem com `status: "pa
 `payment_id` e `paid_at`. `customer.phone` vem só com dígitos, normalmente DDD + número sem o 55 (no n8n, acrescente o `55` se faltar).
 `images` são caminhos no bucket privado (não abrem no navegador): para mandar as fotos, o n8n precisa gerar URL assinada
 com a service role (`POST /storage/v1/object/sign/referencias/<arquivo>`).
+
+No `pedido_estornado`, além de `type` e `order`, vêm `reason` (o mesmo texto de `order.cancel_reason`) e `status_changed`:
+`true` quando o pedido foi para "cancelado", `false` quando estava pronto, enviado ou entregue e precisa de decisão manual.
 
 ## Deploy
 

@@ -184,6 +184,7 @@ function Orders() {
                     </li>
                   ))}
                   {o.notes && <li className="text-ink/60">Obs.: {o.notes}</li>}
+                  {o.cancelReason && <li className="rounded-md bg-brand-soft px-2 py-1 font-bold text-brand">⚠ {o.cancelReason}</li>}
                 </ul>
                 <div className="space-y-2">
                   <p>

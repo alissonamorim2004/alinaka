@@ -255,6 +255,7 @@ function rowToOrder(r: any): Order {
     subtotal: Number(r.subtotal),
     total: Number(r.total),
     notes: r.notes ?? undefined,
+    cancelReason: r.cancel_reason ?? undefined,
   };
 }
 

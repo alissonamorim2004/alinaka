@@ -102,8 +102,8 @@ drop trigger if exists orders_touch on orders;
 create trigger orders_touch before update on orders for each row execute function touch_updated_at();
 
 -- ---------------------------------------------------------------------
--- create_order (cálculo do preço no servidor) fica em 005_referencias.sql,
--- que é a versão atual (valida também as fotos de referência). Rode todas as migrations em ordem.
+-- create_order (cálculo do preço no servidor) fica em 005_referencias.sql e a versão atual em
+-- 008_limites_pedido.sql (limites de tamanho, chaves conhecidas, fotos). Rode todas as migrations em ordem.
 -- ---------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------

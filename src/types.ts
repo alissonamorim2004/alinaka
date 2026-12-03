@@ -113,6 +113,8 @@ export interface Order {
   subtotal: number;
   total: number;
   notes?: string;
+  /** Motivo do cancelamento automático (estorno/chargeback no Mercado Pago). */
+  cancelReason?: string;
 }
 
 export interface QuoteRequest {

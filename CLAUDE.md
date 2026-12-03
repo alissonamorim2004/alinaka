@@ -41,6 +41,7 @@ src/
   types.ts              tipos do domínio (Product, Order, CartItem...)
   data/catalog.ts       categorias, produtos de exemplo, opções de entrega
   lib/flags.ts          liga/desliga recursos (SHOW_3D_VIEWER)
+  lib/limits.ts         limites de tamanho dos campos do pedido (espelho da create_order da 008)
   lib/api.ts            acesso a dados (Supabase ou local): produtos, pedidos, pagamento (createPaymentLink), acompanhar
                         (trackOrder), fotos de referência, uploads. Flags onlinePaymentAvailable / referencePhotosEnabled
   lib/files.ts          arquivos no modo local (IndexedDB, refs "local-file:") e redução de fotos
@@ -62,12 +63,16 @@ supabase/
   migrations/002_seed_products.sql gerado a partir do catalog.ts (só insere; não sobrescreve edições do painel)
   migrations/003_storage_produtos.sql bucket público "produtos" (escrita só admin)
   migrations/004_orcamento_imagens.sql bucket público "orcamentos" (imagens do B2B)
-  migrations/005_referencias.sql   bucket PRIVADO "referencias" + create_order() (versão atual, valida customization.images)
+  migrations/005_referencias.sql   bucket PRIVADO "referencias" (+ create_order antiga, substituída pela 008)
   migrations/006_acompanhar_pedido.sql get_order_public(code, phone) para anon
   migrations/007_avisos_n8n.sql    tabela settings (só service role) + trigger pg_net "pedido_novo" -> n8n
+  migrations/008_limites_pedido.sql create_order() ATUAL (limites, chaves conhecidas, foto precisa existir) + orders.cancel_reason
+  migrations/009_limpeza_referencias.sql orphan_reference_photos() (só service_role) + pg_cron semanal -> limpar-referencias
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
-  functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> pedido "pago" -> n8n "pedido_pago"
+  functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> "pago" (n8n pedido_pago) ou estorno/chargeback
+                                   -> "cancelado" + cancel_reason (n8n pedido_estornado)
+  functions/limpar-referencias     cron semanal: apaga fotos de referência órfãs com mais de 7 dias (header x-cron-secret)
 ```
 
 ## Visual
@@ -89,7 +94,7 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
 
 - **Preço é sempre calculado no servidor** (`create_order`). O front mostra preço, mas o banco ignora qualquer valor vindo do cliente.
 - **Faixas de preço** (`tiers`): vale a maior faixa cujo `min` ≤ quantidade. A mesma regra está em `unitPriceFor` (front) e em `create_order` (SQL).
-- **Taxas de entrega** estão duplicadas em `DELIVERY_OPTIONS` (catalog.ts) e no `case` de `create_order` (005_referencias.sql). Se mudar uma, mude a outra
+- **Taxas de entrega** estão duplicadas em `DELIVERY_OPTIONS` (catalog.ts) e no `case` de `create_order` (008_limites_pedido.sql). Se mudar uma, mude a outra
   (ou mova para uma tabela `settings`).
 - **Modelos 3D publicados** ficam baixáveis por qualquer visitante: só modelos próprios ou com licença comercial
   (a licença padrão do MakerWorld/Printables não permite).
@@ -102,9 +107,15 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
   O status "pago" só vem da `mp-webhook` (assinatura válida + pagamento consultado na API do MP + valor/moeda/referência batendo,
   update idempotente só se ainda `aguardando_pagamento`). O `?status=` da volta do MP é só mensagem; o status oficial vem de `get_order_public`.
   Pedido com `delivery = "envio"` (frete a combinar) não tem pagamento online: o link vai pelo WhatsApp.
+- **Limites do pedido** (create_order da 008, espelhados em `src/lib/limits.ts`): texto 60, obs. do item 300, obs. do pedido 500,
+  nome 120, e-mail 160, endereço 250, cidade 80, telefone 10–13 dígitos (salvo sem o 55), cor tem que estar nas cores do produto.
+  Só as chaves text/color/notes/images (e name/phone/email/document/address/city no cliente) são salvas; o resto é descartado.
+  Mudar limite = migration nova + `limits.ts`. Nunca editar migration já rodada.
+- **Estorno/chargeback** (refunded, charged_back, cancelled do MESMO pagamento em `orders.payment_id`): pago/em produção -> "cancelado"
+  com `cancel_reason`; pronto/enviado/entregue não muda, só grava o motivo e avisa o n8n. Evento `pedido_estornado` sai uma vez só.
 - **Fotos de referência** são dados pessoais: bucket `referencias` é privado (anon só envia; admin vê por URL assinada de 1 h).
   No pedido guardamos só o caminho `referencias/<uuid>.jpg` (máx. 3 por item, validado na `create_order`). Nunca gerar link público
-  nem colocar URL de foto na mensagem de WhatsApp.
+  nem colocar URL de foto na mensagem de WhatsApp. Órfãs (sem pedido) são apagadas pelo cron semanal depois de 7 dias.
 - **Acompanhar pedido** é sem login: `get_order_public` só responde com o WhatsApp certo e devolve só código, status, datas,
   entrega, total e itens (nome e quantidade). Nada de endereço, e-mail, telefone ou fotos.
 - **WhatsApp automático** nunca sai do site: eventos `pedido_novo` (trigger pg_net, URL em `settings.n8n_webhook_url`) e
@@ -117,7 +128,7 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
 Fluxo: catálogo → personalização (texto, cor, observações, fotos de referência) → carrinho → checkout → pedido salvo →
 pagamento Pix/cartão no Mercado Pago (ou WhatsApp) → webhook marca "pago" → cliente acompanha em `/acompanhar` →
 admin muda o status em `/painel` (com as fotos de referência). Orçamento B2B em `/empresas` salva em `quote_requests`.
-Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–007, das edge functions publicadas e dos secrets (ver README).
+Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–009, das edge functions publicadas e dos secrets (ver README).
 
 ## Próximos passos (em ordem de prioridade)
 
@@ -127,16 +138,14 @@ Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–007, das
    (e o render do caminhão feito no Meshy) — trocar por fotos reais das peças impressas, que convertem muito mais.
 3. **Aba de orçamentos B2B no `/painel`** (`quote_requests`, com status novo/em_contato/fechado/perdido).
    O CRUD de produtos (fotos, galeria, modelo 3D, faixas, personalização) já está pronto.
-4. **Ligar o pagamento e os avisos**: rodar 004–007, publicar `mp-criar-preferencia` e `mp-webhook`, configurar secrets e o webhook
+4. **Ligar o pagamento e os avisos**: rodar 004–009, publicar `mp-criar-preferencia`, `mp-webhook` e `limpar-referencias`, configurar secrets e o webhook
    no Mercado Pago, testar com credenciais de teste, montar os fluxos `pedido_novo`/`pedido_pago` no n8n (passo a passo no README).
-5. **Pagamentos recusados/estornados**: hoje a `mp-webhook` só trata `approved`. Estorno e chargeback precisam ser tratados à mão
-   no Mercado Pago e no `/painel`.
-6. **Prévia ao compartilhar no WhatsApp**: como é SPA, todas as páginas têm a mesma prévia. Para os links de produto
+5. **Prévia ao compartilhar no WhatsApp**: como é SPA, todas as páginas têm a mesma prévia. Para os links de produto
    aparecerem com foto e preço nos grupos de caminhoneiros, gerar páginas estáticas por produto no build (prerender)
    ou servir as meta tags OG por uma função no host.
-7. **Frete** para outras cidades (Melhor Envio ou Correios) — hoje é "a combinar".
-8. **Pixel Meta e TikTok** para o tráfego pago (eventos ViewContent, AddToCart, Purchase).
-9. Anti-spam no formulário B2B e no upload de fotos (Cloudflare Turnstile), página de política de privacidade (LGPD) e trocas/devoluções.
+6. **Frete** para outras cidades (Melhor Envio ou Correios) — hoje é "a combinar".
+7. **Pixel Meta e TikTok** para o tráfego pago (eventos ViewContent, AddToCart, Purchase).
+8. Anti-spam no formulário B2B e no upload de fotos (Cloudflare Turnstile), página de política de privacidade (LGPD) e trocas/devoluções.
 
 ## Deploy
 

@@ -63,14 +63,17 @@ export function buildPreference(order: OrderRow, maxInstallments: number, siteUr
  * Manifest: "id:{data.id};request-id:{x-request-id};ts:{ts};" — HMAC-SHA256 com a assinatura secreta.
  * data.id vem da query string; se for alfanumérico, vai em minúsculas. Partes ausentes saem do manifest.
  */
+export type SignatureResult = { valid: true } | { valid: false; reason: string };
+
 export async function verifySignature(opts: {
   secret: string;
   xSignature: string | null;
   xRequestId: string | null;
   dataId: string | null;
-}): Promise<boolean> {
+}): Promise<SignatureResult> {
   const { secret, xSignature, xRequestId } = opts;
-  if (!secret || !xSignature) return false;
+  if (!secret) return { valid: false, reason: "MP_WEBHOOK_SECRET não configurado" };
+  if (!xSignature) return { valid: false, reason: "sem header x-signature" };
 
   let ts = "";
   let v1 = "";
@@ -79,7 +82,7 @@ export async function verifySignature(opts: {
     if (k === "ts") ts = v;
     if (k === "v1") v1 = v;
   }
-  if (!ts || !v1) return false;
+  if (!ts || !v1) return { valid: false, reason: "x-signature sem ts ou v1" };
 
   const dataId = opts.dataId ? (/^[a-z0-9]+$/i.test(opts.dataId) ? opts.dataId.toLowerCase() : opts.dataId) : "";
   let manifest = "";
@@ -92,10 +95,11 @@ export async function verifySignature(opts: {
   const hex = Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
 
   // comparação em tempo constante
-  if (hex.length !== v1.length) return false;
+  const mismatch = { valid: false as const, reason: `assinatura não confere (manifest com ${dataId ? "data.id" : "sem data.id"}, ${xRequestId ? "x-request-id" : "sem x-request-id"}, ts)` };
+  if (hex.length !== v1.length) return mismatch;
   let diff = 0;
   for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ v1.charCodeAt(i);
-  return diff === 0;
+  return diff === 0 ? { valid: true } : mismatch;
 }
 
 /** O pagamento aprovado bate com o pedido? (referência, moeda e valor) */
@@ -108,4 +112,24 @@ export function paymentMatchesOrder(
     payment.currency_id === "BRL" &&
     round2(Number(payment.transaction_amount)) >= round2(Number(order.total))
   );
+}
+
+/** Status de pagamento do MP que desfazem a venda, com o motivo gravado em orders.cancel_reason. */
+export const REVERSAL_REASONS: Record<string, string> = {
+  refunded: "Pagamento estornado no Mercado Pago",
+  charged_back: "Chargeback: o cliente contestou a compra no cartão",
+  cancelled: "Pagamento cancelado no Mercado Pago",
+};
+
+/**
+ * O que fazer com o pedido quando o pagamento dele foi estornado/contestado/cancelado:
+ * - "cancel": pedido pago ou em produção vira "cancelado" e avisa o n8n;
+ * - "notify": pedido já pronto/enviado/entregue não muda, só avisa o n8n (tratar à mão);
+ * - "ignore": nada a fazer (status do pagamento não é estorno, ou pedido ainda não estava pago / já cancelado).
+ */
+export function reversalAction(paymentStatus: string, orderStatus: string): "cancel" | "notify" | "ignore" {
+  if (!(paymentStatus in REVERSAL_REASONS)) return "ignore";
+  if (orderStatus === "pago" || orderStatus === "em_producao") return "cancel";
+  if (orderStatus === "pronto" || orderStatus === "enviado" || orderStatus === "entregue") return "notify";
+  return "ignore";
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DELIVERY_OPTIONS } from "../data/catalog";
 import { createOrder, onlinePaymentAvailable, rememberOrder } from "../lib/api";
+import { LIMITS } from "../lib/limits";
 import { formatBRL, formatPhone, onlyDigits, unitPriceFor } from "../lib/format";
 import { useProducts } from "../lib/useProducts";
 import { useCart } from "../store/cart";
@@ -79,7 +80,7 @@ export default function Checkout() {
           <p className="text-lg font-black">Seus dados</p>
           <div>
             <label className="label" htmlFor="name">Nome completo *</label>
-            <input id="name" className="input" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <input id="name" className="input" required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -88,7 +89,7 @@ export default function Checkout() {
             </div>
             <div>
               <label className="label" htmlFor="email">E-mail</label>
-              <input id="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+              <input id="email" type="email" className="input" maxLength={LIMITS.email} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </div>
           </div>
         </fieldset>
@@ -116,12 +117,12 @@ export default function Checkout() {
             <div className="grid gap-4 pt-2 sm:grid-cols-[1fr_200px]">
               <div>
                 <label className="label" htmlFor="address">Endereço *</label>
-                <input id="address" className="input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Rua, número, bairro" autoComplete="street-address" />
+                <input id="address" className="input" maxLength={LIMITS.address} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Rua, número, bairro" autoComplete="street-address" />
               </div>
               {delivery === "envio" && (
                 <div>
                   <label className="label" htmlFor="city">Cidade/UF *</label>
-                  <input id="city" className="input" required value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Cacoal/RO" />
+                  <input id="city" className="input" required maxLength={LIMITS.city} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Cacoal/RO" />
                 </div>
               )}
             </div>
@@ -130,7 +131,7 @@ export default function Checkout() {
 
         <div className="card p-6">
           <label className="label" htmlFor="order-notes">Observações do pedido</label>
-          <textarea id="order-notes" className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Data que precisa receber, se é presente, etc." />
+          <textarea id="order-notes" className="input min-h-20" maxLength={LIMITS.orderNotes} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Data que precisa receber, se é presente, etc." />
         </div>
       </div>
 
