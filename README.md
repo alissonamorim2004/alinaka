@@ -28,6 +28,7 @@ O painel de pedidos fica em `/painel`.
    | `008_limites_pedido.sql` | versão atual da `create_order` (limites de tamanho, só chaves conhecidas) e coluna `cancel_reason` |
    | `009_limpeza_referencias.sql` | limpeza semanal das fotos de referência órfãs (`pg_cron`) |
    | `010_permissoes_api.sql` | permissões da API nas tabelas (projetos novos do Supabase não liberam sozinhos) |
+   | `011_financeiro.sql` | módulo financeiro (sócios, contas, categorias, lançamentos, recorrências, vendas por canal), bucket **privado** `comprovantes` e coluna `orders.payment_fee` |
 
    Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
 3. Em **Authentication → Users**, crie o usuário de vocês (e-mail e senha). Copie o UUID e rode:
@@ -210,6 +211,29 @@ com a service role (`POST /storage/v1/object/sign/referencias/<arquivo>`).
 
 No `pedido_estornado`, além de `type` e `order`, vêm `reason` (o mesmo texto de `order.cancel_reason`) e `status_changed`:
 `true` quando o pedido foi para "cancelado", `false` quando estava pronto, enviado ou entregue e precisa de decisão manual.
+
+## Financeiro (/painel → Financeiro)
+
+Precisa da `011_financeiro.sql` (tudo só para admin) e da `mp-webhook` publicada de novo (ela grava a taxa real do MP).
+No modo local funciona igual, com os dados no navegador.
+
+- **Primeiro uso**: em *Configurações*, ajuste a conta "Caixa Alinaka" (saldo inicial e data) e crie as outras
+  (banco, a carteira do Mercado Pago que recebe as vendas do site, saldos de marketplace). Confira os percentuais dos sócios.
+- **Lançamentos**: receita, despesa, transferência, aporte e retirada. "Paguei do meu bolso" não sai de conta nenhuma e
+  vira crédito do sócio no acerto. Comprovante por foto (câmera do celular) ou PDF, no bucket privado `comprovantes`.
+- **Vendas do site entram sozinhas**: pedido pago → `channel_sales` → receita bruta + despesa da taxa do MP.
+  Se o MP não mandar a taxa (ou o pedido for marcado como pago à mão), a visão geral mostra um aviso para informar a taxa
+  ou marcar "sem taxa".
+- **Resultado** = receitas − custo do produto − despesas operacionais − impostos. **Investimento** (impressora, móveis) aparece
+  em "Investido até agora", mas fica fora do resultado.
+- **Recorrências**: contas fixas; o botão "Gerar previstos" cria os próximos 3 meses sem duplicar. Em *A pagar/receber*,
+  "Marcar como pago" vira realizado com a data de hoje.
+- **Sócios**: contribuição = aportes + pago do bolso − retiradas; cada um deveria ter posto o total × percentual.
+  "Registrar acerto": pagamento direto entre sócios (aporte + retirada, sem conta) ou a empresa devolve ao sócio (retirada de uma conta).
+- **Importar planilha**: CSV do banco/MP/planilha antiga, com prévia e escolha das colunas. Reimportar o mesmo arquivo não duplica.
+- **Exportar CSV**: em *Lançamentos*, do período e filtros da tela (abre direto no Excel).
+- Conectores do Mercado Livre, Shopee e TikTok Shop **ainda não existem**: a interface está em `src/lib/connectors/`
+  (venda normalizada → `channel_sales`). Quando forem feitos, devem rodar em edge function, com o token do canal em secret.
 
 ## Deploy
 

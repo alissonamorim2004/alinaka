@@ -13,7 +13,7 @@ Páscoa, pets, decoração. Impressora: Bambu Lab A1 + AMS Lite. Filamentos em e
 - react-router-dom v7 (modo declarativo: `BrowserRouter` + `Routes`)
 - zustand (carrinho persistido no localStorage)
 - Supabase (Postgres + RLS + Auth + Edge Functions em Deno)
-- Ícones: lucide-react. Fonte: Nunito (Google Fonts)
+- Ícones: lucide-react. Fonte: Nunito (Google Fonts). Gráficos: Recharts (só no financeiro, carregado sob demanda)
 
 ## Comandos
 
@@ -32,7 +32,8 @@ node --experimental-strip-types scripts/gen-caminhao-glb.ts <caminhao_montado.st
 - **Modo Supabase**: catálogo da tabela `products`, pedidos criados pela função SQL `create_order`,
   `/painel` exige login de um usuário presente na tabela `admins`.
 
-Toda a troca de modo fica em `src/lib/api.ts` — as páginas não sabem qual backend está ativo. Manter assim.
+Toda a troca de modo fica em `src/lib/api.ts` (loja e pedidos) e em `src/lib/finance/api.ts` (financeiro) —
+as páginas não sabem qual backend está ativo. Manter assim.
 
 ## Estrutura
 
@@ -49,9 +50,13 @@ src/
   lib/format.ts         BRL, faixa de preço por quantidade, telefone, photosLabel
   lib/whatsapp.ts       links wa.me e mensagens de pedido/orçamento (fotos só como contagem; link de /acompanhar no fim)
   lib/useProducts.ts    hook do catálogo (cache em memória)
+  lib/finance/          financeiro: types (centavos!), money (centavos, datas America/Porto_Velho), calc (mesmas contas das views
+                        da 011), api (Supabase ou local), local (localStorage + espelho dos triggers), csv (importar/exportar)
+  lib/connectors/       interface dos conectores de canais (NormalizedSale -> recordSale -> channel_sales). Conectores NÃO implementados
   store/cart.ts         carrinho (zustand + persist)
   components/Model3D    visualizador 3D (three.js, lazy). Peça "cabine"/"cor" segue a cor escolhida; "cabine" ganha o nome na porta
   pages/admin/          ProductsAdmin (lista) e ProductEditor (/painel/produtos/:id)
+  pages/admin/finance/  /painel/financeiro/* (lazy, com Recharts): Overview, Transactions + TxForm, Due, Partners, Settings, ImportCsv
   components/           Layout (header vermelho com busca + barra de categorias + footer), HeroCarousel,
                         ProductCard (1 selo: DESTAQUE ou ATACADO), ProductImage, categoryIcons,
                         ReferencePhotos (upload das fotos de referência), OrderTimeline (linha do tempo do pedido)
@@ -69,6 +74,9 @@ supabase/
   migrations/008_limites_pedido.sql create_order() ATUAL (limites, chaves conhecidas, foto precisa existir) + orders.cancel_reason
   migrations/009_limpeza_referencias.sql orphan_reference_photos() (só service_role) + pg_cron semanal -> limpar-referencias
   migrations/010_permissoes_api.sql grants da API nas tabelas (anon/authenticated/service_role); RLS continua filtrando as linhas
+  migrations/011_financeiro.sql    partners, fin_accounts, fin_categories, fin_recurrences, fin_transactions, channel_sales (só admin),
+                                   triggers venda paga -> lançamentos e pedido pago -> channel_sales, fin_generate_recurrences(),
+                                   views de saldo/resultado/fluxo/a pagar/acerto, bucket privado "comprovantes", orders.payment_fee
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
   functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> "pago" (n8n pedido_pago) ou estorno/chargeback
@@ -125,13 +133,31 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
   `pedido_pago` (mp-webhook, secret `N8N_WEBHOOK_URL`) vão para o n8n, que envia pela Evolution API. Formato no README.
   O trigger nunca pode bloquear o insert do pedido.
 - **Modo local**: pagamento online e upload de fotos ficam escondidos (WhatsApp no lugar); /acompanhar procura no localStorage.
+- **Financeiro** (011 + `src/lib/finance/`):
+  - Dinheiro em **centavos inteiros** no front (`amountCents`); reais só na borda da API. Exibir com `formatCents`/`formatBRL`.
+    Datas "dia" em YYYY-MM-DD no fuso America/Porto_Velho (`todayPV`, `fin_today()`).
+  - `amount` sempre positivo; o `type` dá o sinal. **Resultado** = receitas − custo do produto − despesas operacionais − impostos;
+    **investimento fica fora do resultado** (aparece só em "Investido até agora"). Despesa sem categoria conta como operacional.
+  - **Caixa** = saldos de banco/carteira_mp/dinheiro/outro. Saldos de marketplace são "a receber" até liberar.
+  - **Acerto de sócios**: contribuição = aportes + pago do bolso − retiradas; deveria = total × share / soma dos shares.
+    "Pago do bolso" = despesa com `paid_by_partner_personal`, sócio e SEM conta (não mexe no caixa).
+  - **channel_sales é a porta de entrada de vendas de qualquer canal** (site via trigger em `orders`; conectores futuros via
+    `recordSale`). Venda "paga" gera receita/taxa/frete idempotentes por (source, external_id); reenvio só atualiza valor e data
+    (categoria e descrição editadas ficam); cancelada/reembolsada apaga esses lançamentos. O trigger em `orders` nunca bloqueia o pedido.
+  - Taxa do site = `orders.payment_fee` (fee_details do MP, gravada pela mp-webhook). Sem ela entra 0 e o painel avisa.
+  - Lançamento importado/automático (`source != manual` ou com `external_id`): só categoria, descrição e comprovante mudam.
+    Apagar só manual e importado de planilha.
+  - As contas das views (011) estão repetidas em `calc.ts` e as regras dos triggers em `finance/local.ts`. Mudou um, mude os outros.
+  - Importação CSV: `source = import_csv`, `external_id` = SHA-256(conta + linha + nº da repetição).
 
 ## Status atual (MVP)
+
+Financeiro em `/painel/financeiro` (visão geral com gráficos, lançamentos, a pagar/receber, sócios, configurações, importar CSV).
 
 Fluxo: catálogo → personalização (texto, cor, observações, fotos de referência) → carrinho → checkout → pedido salvo →
 pagamento Pix/cartão no Mercado Pago (ou WhatsApp) → webhook marca "pago" → cliente acompanha em `/acompanhar` →
 admin muda o status em `/painel` (com as fotos de referência). Orçamento B2B em `/empresas` salva em `quote_requests`.
-Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–009, das edge functions publicadas e dos secrets (ver README).
+Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das edge functions publicadas e dos secrets (ver README); o financeiro, da 011.
 
 ## Próximos passos (em ordem de prioridade)
 
@@ -147,8 +173,9 @@ Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–009, das
    aparecerem com foto e preço nos grupos de caminhoneiros, gerar páginas estáticas por produto no build (prerender)
    ou servir as meta tags OG por uma função no host.
 6. **Frete** para outras cidades (Melhor Envio ou Correios) — hoje é "a combinar".
-7. **Pixel Meta e TikTok** para o tráfego pago (eventos ViewContent, AddToCart, Purchase).
-8. Anti-spam no formulário B2B e no upload de fotos (Cloudflare Turnstile), página de política de privacidade (LGPD) e trocas/devoluções.
+7. **Conectores Mercado Livre / Shopee / TikTok Shop** (edge function + secrets) usando `src/lib/connectors/` → `channel_sales`.
+8. **Pixel Meta e TikTok** para o tráfego pago (eventos ViewContent, AddToCart, Purchase).
+9. Anti-spam no formulário B2B e no upload de fotos (Cloudflare Turnstile), página de política de privacidade (LGPD) e trocas/devoluções.
 
 ## Deploy
 

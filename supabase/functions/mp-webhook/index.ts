@@ -1,5 +1,5 @@
 // Supabase Edge Function — recebe as notificações do Mercado Pago:
-//   approved                          -> pedido "pago" + evento "pedido_pago" no n8n
+//   approved                          -> pedido "pago" (com a taxa real em payment_fee) + evento "pedido_pago" no n8n
 //   refunded / charged_back / cancelled -> pedido pago/em produção vira "cancelado" (+ cancel_reason) e evento "pedido_estornado";
 //                                        pedido já pronto/enviado/entregue não muda, só manda o evento (tratar à mão)
 //
@@ -10,7 +10,7 @@
 // Só confia no que busca direto na API do MP (GET /v1/payments/{id}); o corpo da notificação serve só de aviso.
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { paymentMatchesOrder, REVERSAL_REASONS, reversalAction, verifySignature } from "../_shared/mercadopago.ts";
+import { mpCollectorFee, paymentMatchesOrder, REVERSAL_REASONS, reversalAction, verifySignature } from "../_shared/mercadopago.ts";
 
 const ok = () => new Response("ok", { status: 200 });
 
@@ -44,6 +44,8 @@ async function handleApproved(db: SupabaseClient, payment: any) {
       paid_at: payment.date_approved ?? new Date().toISOString(),
       payment_id: String(payment.id),
       payment_provider: "mercadopago",
+      // Taxa real do MP: o trigger do financeiro (011) leva para channel_sales.marketplace_fee
+      payment_fee: mpCollectorFee(payment),
     })
     .eq("code", current.code)
     .eq("status", "aguardando_pagamento")

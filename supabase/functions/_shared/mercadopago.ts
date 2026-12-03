@@ -133,3 +133,14 @@ export function reversalAction(paymentStatus: string, orderStatus: string): "can
   if (orderStatus === "pronto" || orderStatus === "enviado" || orderStatus === "entregue") return "notify";
   return "ignore";
 }
+
+/**
+ * Taxa que o Mercado Pago cobrou da Alinaka num pagamento (fee_details com fee_payer "collector").
+ * Juros de parcelamento pagos pelo comprador (fee_payer "payer") não entram. Devolve em reais, 2 casas.
+ */
+export function mpCollectorFee(payment: { fee_details?: { amount?: number; fee_payer?: string }[] }): number {
+  const total = (payment.fee_details ?? [])
+    .filter((f) => !f.fee_payer || f.fee_payer === "collector")
+    .reduce((s, f) => s + (Number(f.amount) || 0), 0);
+  return round2(total);
+}

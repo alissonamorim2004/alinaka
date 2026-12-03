@@ -1,5 +1,5 @@
-import { LogOut, MessageCircle, Package, ReceiptText, RefreshCw, X } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { LogOut, MessageCircle, Package, ReceiptText, RefreshCw, Wallet, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { NavLink } from "react-router-dom";
 import { DELIVERY_OPTIONS } from "../data/catalog";
@@ -9,6 +9,9 @@ import { supabase } from "../lib/supabase";
 import type { Order, OrderStatus } from "../types";
 import ProductEditor from "./admin/ProductEditor";
 import ProductsAdmin from "./admin/ProductsAdmin";
+
+// Financeiro (com Recharts) só é baixado por quem abre a aba
+const FinanceAdmin = lazy(() => import("./admin/finance/FinanceAdmin"));
 
 const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
   aguardando_pagamento: { label: "Aguardando pagamento", cls: "bg-amber-100 text-amber-800" },
@@ -20,7 +23,7 @@ const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
   cancelado: { label: "Cancelado", cls: "bg-brand-soft text-brand" },
 };
 
-export type AdminSection = "pedidos" | "produtos" | "produto";
+export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro";
 
 export default function Admin({ section = "pedidos" }: { section?: AdminSection }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -46,6 +49,7 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
       <nav className="flex flex-wrap items-center gap-2 border-b border-ink/10 pb-3">
         <NavLink to="/painel" end className={tab}><ReceiptText size={18} /> Pedidos</NavLink>
         <NavLink to="/painel/produtos" className={tab}><Package size={18} /> Produtos</NavLink>
+        <NavLink to="/painel/financeiro" className={tab}><Wallet size={18} /> Financeiro</NavLink>
         {supabase && (
           <button onClick={() => supabase!.auth.signOut()} className="btn-outline ml-auto py-2"><LogOut size={16} /> Sair</button>
         )}
@@ -53,6 +57,11 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
       {section === "pedidos" && <Orders />}
       {section === "produtos" && <ProductsAdmin />}
       {section === "produto" && <ProductEditor />}
+      {section === "financeiro" && (
+        <Suspense fallback={<p className="pt-10 text-ink/50">Carregando…</p>}>
+          <FinanceAdmin />
+        </Suspense>
+      )}
     </div>
   );
 }
