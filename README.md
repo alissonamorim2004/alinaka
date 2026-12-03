@@ -27,6 +27,7 @@ O painel de pedidos fica em `/painel`.
    | `007_avisos_n8n.sql` | tabela `settings` e aviso de pedido novo para o n8n (`pg_net`) |
    | `008_limites_pedido.sql` | versão atual da `create_order` (limites de tamanho, só chaves conhecidas) e coluna `cancel_reason` |
    | `009_limpeza_referencias.sql` | limpeza semanal das fotos de referência órfãs (`pg_cron`) |
+   | `010_permissoes_api.sql` | permissões da API nas tabelas (projetos novos do Supabase não liberam sozinhos) |
 
    Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
 3. Em **Authentication → Users**, crie o usuário de vocês (e-mail e senha). Copie o UUID e rode:

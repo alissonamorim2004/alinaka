@@ -68,6 +68,7 @@ supabase/
   migrations/007_avisos_n8n.sql    tabela settings (só service role) + trigger pg_net "pedido_novo" -> n8n
   migrations/008_limites_pedido.sql create_order() ATUAL (limites, chaves conhecidas, foto precisa existir) + orders.cancel_reason
   migrations/009_limpeza_referencias.sql orphan_reference_photos() (só service_role) + pg_cron semanal -> limpar-referencias
+  migrations/010_permissoes_api.sql grants da API nas tabelas (anon/authenticated/service_role); RLS continua filtrando as linhas
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
   functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> "pago" (n8n pedido_pago) ou estorno/chargeback
@@ -107,6 +108,8 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
   O status "pago" só vem da `mp-webhook` (assinatura válida + pagamento consultado na API do MP + valor/moeda/referência batendo,
   update idempotente só se ainda `aguardando_pagamento`). O `?status=` da volta do MP é só mensagem; o status oficial vem de `get_order_public`.
   Pedido com `delivery = "envio"` (frete a combinar) não tem pagamento online: o link vai pelo WhatsApp.
+- **Grants**: projetos novos do Supabase não dão acesso automático da API às tabelas criadas por SQL. Toda tabela nova precisa
+  de `grant` explícito (numa migration nova, como a 010) para anon/authenticated/service_role, além das políticas de RLS.
 - **Limites do pedido** (create_order da 008, espelhados em `src/lib/limits.ts`): texto 60, obs. do item 300, obs. do pedido 500,
   nome 120, e-mail 160, endereço 250, cidade 80, telefone 10–13 dígitos (salvo sem o 55), cor tem que estar nas cores do produto.
   Só as chaves text/color/notes/images (e name/phone/email/document/address/city no cliente) são salvas; o resto é descartado.
