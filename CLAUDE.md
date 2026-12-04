@@ -58,6 +58,7 @@ src/
   lib/connectors/       interface dos conectores de canais (NormalizedSale -> recordSale -> channel_sales). ML via edge functions; Shopee/TikTok por CSV
   lib/costs/            pricing (custo/preço/taxas/B2B/modo rápido — puro, testado), stock (plano de baixa e ficha — puro, testado),
                         types, api (Supabase ou local), local (localStorage + espelho dos triggers da 013)
+  lib/optin.ts          registro de peça (/registro): registerOptin, loadOptins, origens, CONSENT_TEXT, boughtAfter (cruza pelo WhatsApp)
   lib/useAvailableColors.ts cores com carretel em estoque (available_colors) — a página do produto só mostra essas
   lib/orders/           central de pedidos: types (etapas, nextFulfillment), api (admin_orders ou espelho local, ML), marketplaceCsv
   store/cart.ts         carrinho (zustand + persist)
@@ -67,12 +68,13 @@ src/
   pages/admin/stock/    /painel/estoque (lazy): carretéis (barra de peso, filtro), insumos, entrada/ajuste/perda, histórico
   pages/admin/quote/    /painel/orcamento (lazy): Calculator, orçamentos salvos, custos e taxas
   pages/admin/CostSheetCard.tsx ficha de custo no ProductEditor (custo por peça e margem do preço atual)
+  pages/admin/customers/ /painel/clientes (lazy): opt-ins do /registro, filtro por origem, comprou depois, exportar CSV
   pages/admin/orders/   /painel (lazy): OrdersCentral (quadro kanban + filtros + números), Board, OrderDetail, ManualSale, ImportOrders, MlPanel
   components/           Layout (header vermelho com busca + barra de categorias + footer), HeroCarousel,
                         ProductCard (1 selo: DESTAQUE ou ATACADO), ProductImage, categoryIcons,
                         ReferencePhotos (upload das fotos de referência), OrderTimeline (linha do tempo do pedido)
   pages/                Home (banners, categorias, prateleiras), Catalog (busca ?q, categoria ?c, ?ordem, ?atacado),
-                        ProductPage (imagem | personalização | caixa de compra), Cart, Checkout, OrderDone (/pedido/:code: pagar,
+                        ProductPage (imagem | personalização | caixa de compra), Cart, Checkout, Registro (/registro, fora do Layout: sem carrinho/preço), OrderDone (/pedido/:code: pagar,
                         volta do MP, status do banco), Acompanhar (/acompanhar?code=), Empresas, Admin
 supabase/
   migrations/001_init.sql          tabelas, RLS, is_admin()
@@ -94,6 +96,8 @@ supabase/
   migrations/013_custos_estoque.sql cost_settings, channel_fees, filament_spools, supplies, stock_movements (trigger de saldo),
                                    product_costs, quotes, stock_alerts, available_colors() (anon), apply_production(),
                                    channel_sales.production_cost/production_detail/stock_issue/stock_deducted_at, n8n estoque_baixo
+  migrations/014_registro_clientes.sql customers_optin (aceite LGPD; leitura só admin), register_optin() anon com limite por IP,
+                                   channel_sales.customer_origin (+ admin_orders)
 tests/                  testes Node (pricing, stock)
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
@@ -195,6 +199,14 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
     Sem ficha: custo null (não zero) e aviso. Idempotente por `stock_deducted_at`. Cancelar depois não devolve material.
   - Lucro real = líquido do canal − custo de produção. É outra lente: o resultado do financeiro conta a compra do filamento.
   - Ficha fica em `product_costs` (só admin), nunca em `products` (pública).
+
+- **Registro de peça** (014 + `src/lib/optin.ts` + `pages/Registro.tsx`):
+  - /registro é o destino do QR dos cartões: sem carrinho, preço ou vitrine. O QR impresso usa `/qr` ou `/qr/<canal>` (redirect permanente
+    em `vercel.json` e `public/_redirects`). Nunca remover essas rotas nem o domínio impresso.
+  - Garantia de **90 dias contra defeito de fabricação (CDC), independente do registro** — o registro é só o aceite de contato.
+  - Entrada só por `register_optin` (anon, security definer, limite por IP). Guarda o texto exato aceito (`CONSENT_TEXT`), data, IP e navegador.
+    Cancelado só volta com novo registro (nada de "reativar" pelo painel). Leitura só admin.
+  - "Comprou depois" = pedido pago do site/direto/B2B com o mesmo WhatsApp depois do registro.
 
 ## Status atual (MVP)
 

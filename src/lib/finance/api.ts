@@ -147,6 +147,7 @@ const saleFrom = (r: Row): ChannelSale => ({
   productionDetail: productionDetailFrom(r.production_detail),
   stockIssue: r.stock_issue ?? null,
   stockDeductedAt: r.stock_deducted_at ?? null,
+  customerOrigin: r.customer_origin ?? null,
 });
 
 export function productionDetailFrom(d: Row | null | undefined): ProductionDetail | null {
@@ -169,6 +170,7 @@ const saleTo = (s: Omit<ChannelSale, "id">): Row => ({
   ...(s.shipDeadline !== undefined && { ship_deadline: s.shipDeadline }),
   ...(s.notes !== undefined && { notes: s.notes }),
   ...(s.customization !== undefined && { customization: s.customization }),
+  ...(s.customerOrigin !== undefined && { customer_origin: s.customerOrigin }),
   channel: s.channel,
   external_id: s.externalId,
   sold_at: s.soldAt,

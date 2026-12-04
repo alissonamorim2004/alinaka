@@ -108,6 +108,8 @@ export interface ChannelSale {
   productionDetail?: ProductionDetail | null;
   stockIssue?: string | null;
   stockDeductedAt?: string | null;
+  /** De onde veio o cliente (014). Ausente = não mexe. */
+  customerOrigin?: string | null;
 }
 
 /** Quebra do custo real (channel_sales.production_detail), em centavos no front. */

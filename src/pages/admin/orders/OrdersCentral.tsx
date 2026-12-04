@@ -4,9 +4,11 @@
  */
 import { FileUp, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { dayOf, formatCents, monthKey, todayPV } from "../../../lib/finance/money";
 import { CHANNEL_LABEL, type Channel } from "../../../lib/finance/types";
 import { notifyStockChanged } from "../../../lib/costs/api";
+import { boughtAfter, loadOptins, OPTIN_ORIGIN_LABEL, type Optin, type OptinOrigin } from "../../../lib/optin";
 import { centralLocalMode, loadCentral, setFulfillment } from "../../../lib/orders/api";
 import { OPEN_STAGES, type CentralOrder, type FulfillmentStatus } from "../../../lib/orders/types";
 import { ErrorBox, StatCard } from "../finance/ui";
@@ -39,6 +41,7 @@ export default function OrdersCentral() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [optins, setOptins] = useState<Optin[] | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,6 +58,7 @@ export default function OrdersCentral() {
 
   useEffect(() => {
     load();
+    loadOptins().then(setOptins).catch(() => setOptins(null)); // sem a 014: sem o card
   }, [load]);
 
   // prazo de envio "agora" anda sozinho (destaque de < 24 h)
@@ -125,6 +129,15 @@ export default function OrdersCentral() {
   }, [rows, channel, period, q, today]);
 
   const opened = rows.find((r) => r.id === openId) ?? null;
+  const optinStats = useMemo(() => {
+    if (!optins) return null;
+    const active = optins.filter((o) => !o.canceladoEm);
+    const bought = boughtAfter(active, rows);
+    const by = (Object.keys(OPTIN_ORIGIN_LABEL) as OptinOrigin[])
+      .map((k) => ({ k, n: active.filter((o) => o.origem === k).length, b: active.filter((o) => o.origem === k && bought.has(o.id)).length }))
+      .filter((x) => x.n);
+    return { total: active.length, bought: bought.size, by };
+  }, [optins, rows]);
   const channelSummary = (list: [Channel, number][]) => (list.length ? list.map(([c, v]) => `${CHANNEL_LABEL[c]} ${formatCents(v)}`).join(" · ") : "Sem vendas pagas");
 
   return (
@@ -149,6 +162,15 @@ export default function OrdersCentral() {
         <StatCard label="Lucro real do mês" cents={stats.lucroMes} tone="auto"
           hint={stats.comCusto ? `${stats.comCusto} vendas com custo${stats.semCusto ? ` · ${stats.semCusto} ainda sem (entram ao ir para produção)` : ""}` : "Aparece quando os pedidos entram em produção"} />
       </div>
+
+      {optinStats && optinStats.total > 0 && (
+        <Link to="/painel/clientes" className="card mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 p-4 text-sm hover:ring-ink/20">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink/50">Registrados pelo QR</span>
+          <b className="text-lg">{optinStats.total}</b>
+          <span className="text-ink/60">{optinStats.by.map((x) => `${OPTIN_ORIGIN_LABEL[x.k]} ${x.n} (${x.b} compraram)`).join(" · ")}</span>
+          <span className="ml-auto font-bold text-deal">{optinStats.bought} já compraram depois pelo site/WhatsApp</span>
+        </Link>
+      )}
 
       {!centralLocalMode && <MlPanel onImported={load} />}
 

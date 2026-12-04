@@ -3,6 +3,7 @@
  */
 import { Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { CUSTOMER_ORIGIN_LABEL, type CustomerOrigin } from "../../../lib/optin";
 import { unitPriceFor } from "../../../lib/format";
 import { centsToInput, formatCents, parseMoney, todayPV } from "../../../lib/finance/money";
 import type { SaleStatus } from "../../../lib/finance/types";
@@ -45,6 +46,7 @@ export default function ManualSale({ onClose, onSaved }: { onClose: () => void; 
   const [deadline, setDeadline] = useState("");
   const [custom, setCustom] = useState("");
   const [notes, setNotes] = useState("");
+  const [origin, setOrigin] = useState<CustomerOrigin | "">("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,6 +100,7 @@ export default function ManualSale({ onClose, onSaved }: { onClose: () => void; 
         shipDeadline: localInputToIso(deadline),
         customization: custom.trim() || null,
         notes: notes.trim() || null,
+        customerOrigin: origin || null,
       });
       await onSaved();
     } catch (err) {
@@ -130,6 +133,12 @@ export default function ManualSale({ onClose, onSaved }: { onClose: () => void; 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Cliente"><input className="input" value={buyer} maxLength={120} onChange={(e) => setBuyer(e.target.value)} placeholder="Nome ou empresa" required /></Field>
             <Field label="WhatsApp (opcional)"><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(69) 99999-9999" /></Field>
+            <Field label="Origem do cliente">
+              <select className="input" value={origin} onChange={(e) => setOrigin(e.target.value as CustomerOrigin | "")}>
+                <option value="">— não sei —</option>
+                {(Object.keys(CUSTOMER_ORIGIN_LABEL) as CustomerOrigin[]).map((o) => <option key={o} value={o}>{CUSTOMER_ORIGIN_LABEL[o]}</option>)}
+              </select>
+            </Field>
           </div>
 
           <div>

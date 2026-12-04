@@ -1,3 +1,7 @@
 {
+  "redirects": [
+    { "source": "/qr", "destination": "/registro", "permanent": true },
+    { "source": "/qr/:origem(shopee|mercadolivre|tiktok)", "destination": "/registro?origem=:origem", "permanent": true }
+  ],
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

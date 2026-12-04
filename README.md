@@ -31,6 +31,7 @@ O painel de pedidos fica em `/painel`.
    | `011_financeiro.sql` | módulo financeiro (sócios, contas, categorias, lançamentos, recorrências, vendas por canal), bucket **privado** `comprovantes` e coluna `orders.payment_fee` |
    | `013_custos_estoque.sql` | custos e taxas editáveis, estoque de filamento/insumos (saldo por movimento, compra vira despesa, alerta), fichas de custo, orçamentos, custo real ao entrar em produção, cores da loja pelo estoque |
    | `012_central_pedidos.sql` | central de pedidos: etapa de produção/rastreio/prazo em `channel_sales`, sincronia com `orders`, view `admin_orders`, evento `venda_nova` para o n8n, tokens do Mercado Livre (`ml_tokens`, só service role) e cron de renovação |
+   | `014_registro_clientes.sql` | página /registro (QR do cartão das embalagens): `customers_optin` com aceite LGPD, `register_optin()` pública com limite por IP, e origem do cliente nos pedidos (`channel_sales.customer_origin`) |
 
    Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
 3. Em **Authentication → Users**, crie o usuário de vocês (e-mail e senha). Copie o UUID e rode:
@@ -255,6 +256,26 @@ Depende da migration `013_custos_estoque.sql`. Tudo só para admin.
   o pedido mostra “SEM BAIXA DE ESTOQUE” e dá para tentar de novo depois de repor.
 - **Custos e taxas** (aba do Orçamento): energia, impressora, manutenção, mão de obra, falhas, margem, alerta e as taxas de cada canal
   (valores de referência — confira nos painéis da Shopee, Mercado Livre e TikTok).
+
+## Registro de peça e clientes (/registro e /painel → Clientes)
+
+Depende da migration `014_registro_clientes.sql`.
+
+- **/registro** é o destino do QR do cartão de agradecimento que vai nas embalagens da Shopee, Mercado Livre e TikTok. Sem cara de loja:
+  agradecimento, cuidados com a peça, **garantia de 90 dias contra defeito de fabricação (CDC), que vale com ou sem registro**, botão do WhatsApp
+  e o formulário opcional "Registre sua peça" (nome, WhatsApp, onde comprou, o que comprou e o aceite obrigatório de contato pelo WhatsApp).
+- **QR impresso**: use os endereços curtos com redirect permanente (`vercel.json` e `public/_redirects`):
+  `/qr` → `/registro`, e `/qr/shopee`, `/qr/mercadolivre`, `/qr/tiktok` (já marcam onde comprou).
+  O QR continua funcionando enquanto o **domínio impresso** apontar para o site: imprima com um domínio que vocês vão manter
+  (`alinaka.vercel.app` continua existindo mesmo com domínio próprio). Se trocar de domínio, mantenha o antigo no projeto da Vercel
+  com redirect para o novo — nunca solte o domínio que está nos cartões.
+- O registro entra só pela função `register_optin` (5 por IP por hora, 300 no total por hora), que grava o texto exato aceito, a data,
+  IP e navegador. Registrar de novo o mesmo WhatsApp renova o aceite.
+- **Clientes** (painel): lista com filtro por origem, busca, "comprou depois" (cruza o WhatsApp com pedidos pagos do site/direto/B2B
+  feitos depois do registro) e exportar CSV. "Pediu para sair" marca o cancelamento (só volta se a pessoa registrar de novo);
+  a lixeira apaga os dados (pedido de exclusão da LGPD).
+- **Origem do cliente**: campo nos detalhes do pedido e na venda manual (Instagram, grupo de WhatsApp, indicação, QR do cartão...).
+- A central mostra no topo quantos se registraram pelo QR, por origem, e quantos já compraram depois.
 
 ## Central de pedidos (/painel → Pedidos)
 

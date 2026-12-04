@@ -55,11 +55,13 @@ const rowFrom = (r: Row): CentralOrder => ({
   productionDetail: productionDetailFrom(r.production_detail),
   stockIssue: r.stock_issue ?? null,
   stockDeductedAt: r.stock_deducted_at ?? null,
+  customerOrigin: r.customer_origin ?? null,
 });
 
 function friendly(msg: string): string {
   if (/permission denied|row-level security/i.test(msg)) return "Sem permissão. Entre com um usuário administrador.";
   if (/admin_orders|fulfillment_status|ml_connection/.test(msg) && /does not exist|schema cache/i.test(msg)) return "Rode a migration 012_central_pedidos.sql no Supabase.";
+  if (/customer_origin/.test(msg) && /does not exist|schema cache/i.test(msg)) return "Rode a migration 014_registro_clientes.sql no Supabase.";
   if (/channel_sales_text_limits/.test(msg)) return "Texto grande demais (rastreio até 80, observação e personalização até 1000 caracteres).";
   return msg;
 }
@@ -114,6 +116,7 @@ function saleToCentral(s: ChannelSale, o: Order | undefined): CentralOrder {
     productionDetail: s.productionDetail ?? null,
     stockIssue: s.stockIssue ?? null,
     stockDeductedAt: s.stockDeductedAt ?? null,
+    customerOrigin: s.customerOrigin ?? null,
   };
 }
 
@@ -173,6 +176,7 @@ async function loadCentralLocal(): Promise<CentralOrder[]> {
       productionDetail: null,
       stockIssue: null,
       stockDeductedAt: null,
+      customerOrigin: null,
     });
   }
   return rows.sort((a, b) => b.soldAt.localeCompare(a.soldAt));
@@ -212,6 +216,7 @@ export interface CentralDetails {
   shipDeadline: string | null;
   notes: string | null;
   customization: string | null;
+  customerOrigin: string | null;
 }
 
 export async function saveDetails(row: CentralOrder, d: CentralDetails): Promise<void> {
@@ -227,7 +232,7 @@ export async function saveDetails(row: CentralOrder, d: CentralDetails): Promise
   check(
     await supabase
       .from("channel_sales")
-      .update({ tracking_code: d.trackingCode, ship_deadline: d.shipDeadline, notes: d.notes, customization: d.customization })
+      .update({ tracking_code: d.trackingCode, ship_deadline: d.shipDeadline, notes: d.notes, customization: d.customization, customer_origin: d.customerOrigin })
       .eq("id", row.saleId),
   );
 }

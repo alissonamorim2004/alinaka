@@ -47,6 +47,7 @@ export interface CentralOrder {
   productionDetail: ProductionDetail | null;
   stockIssue: string | null;
   stockDeductedAt: string | null;
+  customerOrigin: string | null;
 }
 
 export const FULFILLMENT_ORDER: FulfillmentStatus[] = ["novo", "em_producao", "pronto", "enviado", "entregue", "cancelado"];

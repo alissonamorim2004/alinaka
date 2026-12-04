@@ -5,6 +5,7 @@ import { referencePhotoUrls } from "../../../lib/api";
 import { applyProduction } from "../../../lib/costs/api";
 import { formatCents } from "../../../lib/finance/money";
 import { markSalePaid, saveDetails } from "../../../lib/orders/api";
+import { CUSTOMER_ORIGIN_LABEL, type CustomerOrigin } from "../../../lib/optin";
 import { FULFILLMENT_LABEL, FULFILLMENT_ORDER, PAYMENT_LABEL, type CentralOrder, type FulfillmentStatus } from "../../../lib/orders/types";
 import { ErrorBox, Field, Modal } from "../finance/ui";
 import { ChannelBadge, formatDateTime, isoToLocalInput, localInputToIso } from "./parts";
@@ -26,6 +27,7 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
   const [deadline, setDeadline] = useState(isoToLocalInput(row.shipDeadline));
   const [custom, setCustom] = useState(row.customization ?? "");
   const [notes, setNotes] = useState(row.notes ?? "");
+  const [origin, setOrigin] = useState(row.customerOrigin ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -59,6 +61,7 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
         shipDeadline: localInputToIso(deadline),
         notes: notes.trim() || null,
         customization: custom.trim() || null,
+        customerOrigin: origin || null,
       });
       await onSaved();
       setSaved(true);
@@ -178,6 +181,12 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
         <fieldset disabled={!editable || saving} className="grid min-w-0 gap-3 disabled:opacity-60 sm:grid-cols-2">
           <Field label="Código de rastreio"><input className="input" value={tracking} maxLength={80} onChange={(e) => setTracking(e.target.value)} /></Field>
           <Field label="Prazo de envio"><input className="input" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></Field>
+          <Field label="Origem do cliente">
+            <select className="input" value={origin} onChange={(e) => setOrigin(e.target.value)}>
+              <option value="">— não sei —</option>
+              {(Object.keys(CUSTOMER_ORIGIN_LABEL) as CustomerOrigin[]).map((o) => <option key={o} value={o}>{CUSTOMER_ORIGIN_LABEL[o]}</option>)}
+            </select>
+          </Field>
           <Field label="Personalização (nome, frase, detalhes da foto)" className="sm:col-span-2">
             <textarea className="input min-h-20" value={custom} maxLength={1000} onChange={(e) => setCustom(e.target.value)} />
           </Field>

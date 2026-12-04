@@ -15,7 +15,9 @@ import "./index.css";
 
 // O painel (e o conversor 3D) só é baixado por quem abre /painel
 const Admin = lazy(() => import("./pages/Admin"));
-const adminPage = (section: "pedidos" | "produtos" | "produto" | "financeiro" | "estoque" | "orcamento") => (
+// /registro (QR do cartão nas embalagens): página própria, sem o layout da loja
+const Registro = lazy(() => import("./pages/Registro"));
+const adminPage = (section: "pedidos" | "produtos" | "produto" | "financeiro" | "estoque" | "orcamento" | "clientes") => (
   <Suspense fallback={<p className="mx-auto max-w-7xl px-4 pt-10 text-ink/50">Carregando…</p>}>
     <Admin section={section} />
   </Suspense>
@@ -43,6 +45,7 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
+        <Route path="registro" element={<Suspense fallback={null}><Registro /></Suspense>} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="produtos" element={<Catalog />} />
@@ -57,6 +60,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="painel/produtos/:id" element={adminPage("produto")} />
           <Route path="painel/estoque" element={adminPage("estoque")} />
           <Route path="painel/orcamento" element={adminPage("orcamento")} />
+          <Route path="painel/clientes" element={adminPage("clientes")} />
           <Route path="painel/financeiro/*" element={adminPage("financeiro")} />
           <Route path="*" element={<NotFound />} />
         </Route>

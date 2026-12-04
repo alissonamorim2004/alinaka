@@ -1,4 +1,4 @@
-import { Boxes, Calculator, LogOut, Moon, Package, ReceiptText, Sun, TriangleAlert, Wallet } from "lucide-react";
+import { Boxes, Calculator, LogOut, Moon, Package, ReceiptText, Sun, TriangleAlert, Users, Wallet } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -14,8 +14,9 @@ const OrdersCentral = lazy(() => import("./admin/orders/OrdersCentral"));
 const FinanceAdmin = lazy(() => import("./admin/finance/FinanceAdmin"));
 const StockAdmin = lazy(() => import("./admin/stock/StockAdmin"));
 const QuoteAdmin = lazy(() => import("./admin/quote/QuoteAdmin"));
+const CustomersAdmin = lazy(() => import("./admin/customers/CustomersAdmin"));
 
-export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro" | "estoque" | "orcamento";
+export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro" | "estoque" | "orcamento" | "clientes";
 
 export default function Admin({ section = "pedidos" }: { section?: AdminSection }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -45,6 +46,7 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
         <NavLink to="/painel/produtos" className={tab}><Package size={18} /> Produtos</NavLink>
         <NavLink to="/painel/estoque" className={tab}><Boxes size={18} /> Estoque</NavLink>
         <NavLink to="/painel/orcamento" className={tab}><Calculator size={18} /> Orçamento</NavLink>
+        <NavLink to="/painel/clientes" className={tab}><Users size={18} /> Clientes</NavLink>
         <NavLink to="/painel/financeiro" className={tab}><Wallet size={18} /> Financeiro</NavLink>
         <button type="button" onClick={toggleTheme} className="btn-outline ml-auto px-3 py-2" aria-label={dark ? "Usar modo claro" : "Usar modo escuro"} title={dark ? "Modo claro" : "Modo escuro"}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
@@ -61,9 +63,9 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
       )}
       {section === "produtos" && <ProductsAdmin />}
       {section === "produto" && <ProductEditor />}
-      {(section === "estoque" || section === "orcamento") && (
+      {(section === "estoque" || section === "orcamento" || section === "clientes") && (
         <Suspense fallback={<p className="pt-10 text-ink/50">Carregando…</p>}>
-          {section === "estoque" ? <StockAdmin /> : <QuoteAdmin />}
+          {section === "estoque" ? <StockAdmin /> : section === "orcamento" ? <QuoteAdmin /> : <CustomersAdmin />}
         </Suspense>
       )}
       {section === "financeiro" && (
