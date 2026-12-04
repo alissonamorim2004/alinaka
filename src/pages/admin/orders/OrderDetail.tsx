@@ -2,6 +2,7 @@ import { MessageCircle, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { DELIVERY_OPTIONS } from "../../../data/catalog";
 import { referencePhotoUrls } from "../../../lib/api";
+import { applyProduction } from "../../../lib/costs/api";
 import { formatCents } from "../../../lib/finance/money";
 import { markSalePaid, saveDetails } from "../../../lib/orders/api";
 import { FULFILLMENT_LABEL, FULFILLMENT_ORDER, PAYMENT_LABEL, type CentralOrder, type FulfillmentStatus } from "../../../lib/orders/types";
@@ -40,6 +41,10 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
   }, [pathsKey]);
 
   const editable = row.kind === "venda";
+  const d = row.productionDetail;
+  const costTitle = d
+    ? `Filamento ${formatCents(d.filamentoCents)} · energia ${formatCents(d.energiaCents)} · máquina ${formatCents(d.maquinaCents)} · falhas ${formatCents(d.falhaCents)} · mão de obra ${formatCents(d.maoObraCents)} · insumos ${formatCents(d.insumosCents)}`
+    : undefined;
   const phone = (row.buyerPhone ?? "").replace(/\D/g, "");
   const waPhone = phone.length >= 10 && phone.length <= 11 ? `55${phone}` : phone.length >= 12 ? phone : "";
 
@@ -85,6 +90,17 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
             onClick={async () => { setSaving(true); setError(null); try { await markSalePaid(row); await onSaved(); } catch (err) { setError(err instanceof Error ? err.message : "Erro"); } finally { setSaving(false); } }}>
             Marcar como pago
           </button>
+        </div>
+      )}
+      {row.stockIssue && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="mr-auto min-w-0"><b>{row.stockDeductedAt ? "Baixa de estoque com aviso:" : "Estoque não baixado:"}</b> {row.stockIssue}</span>
+          {!row.stockDeductedAt && row.saleId && (
+            <button type="button" className="btn-outline px-3 py-1.5 text-sm" disabled={saving}
+              onClick={async () => { setSaving(true); setError(null); try { const r = await applyProduction(row.saleId!); await onSaved(); if (!r.ok) setError("Ainda falta material. Confira o Estoque."); } catch (err) { setError(err instanceof Error ? err.message : "Erro"); } finally { setSaving(false); } }}>
+              Baixar estoque de novo
+            </button>
+          )}
         </div>
       )}
       {row.cancelReason && <p className="mt-3 rounded-lg bg-brand-soft px-3 py-2 text-sm font-bold text-brand">⚠ {row.cancelReason}</p>}
@@ -142,7 +158,18 @@ export default function OrderDetail({ row, onClose, onMove, onSaved }: {
             <dt className="text-ink/60">Taxas</dt><dd className="text-right">− {formatCents(row.feeCents)}</dd>
             <dt className="text-ink/60">Frete</dt><dd className="text-right">− {formatCents(row.shippingCents)}</dd>
             <dt className="font-black">Líquido</dt><dd className="text-right font-black">{formatCents(row.netCents)}</dd>
+            {row.productionCents != null && (
+              <>
+                <dt className="text-ink/60" title={costTitle}>Custo de produção{row.productionDetail?.estimado ? " (estimado)" : row.productionDetail?.parcial ? " (parcial)" : ""}</dt>
+                <dd className="text-right" title={costTitle}>− {formatCents(row.productionCents)}</dd>
+                <dt className="font-black">Lucro real</dt>
+                <dd className={`text-right font-black ${row.netCents - row.productionCents < 0 ? "text-brand" : "text-deal"}`}>{formatCents(row.netCents - row.productionCents)}</dd>
+              </>
+            )}
           </dl>
+          {row.kind === "venda" && row.productionCents == null && !row.stockIssue && (
+            <p className="text-xs text-ink/50">O custo real aparece quando o pedido entra em produção (usa a ficha de custo do produto).</p>
+          )}
           {row.shipDeadline && <p className="text-ink/60">Enviar até {formatDateTime(row.shipDeadline)}</p>}
         </div>
       </div>

@@ -4,7 +4,8 @@
  * - Local: pedidos do site (localStorage) + vendas do financeiro local, com as mesmas regras dos triggers.
  */
 import { fetchOrders, updateOrderStatus } from "../api";
-import { upsertChannelSale } from "../finance/api";
+import { applyProductionLocal } from "../costs/local";
+import { productionDetailFrom, upsertChannelSale } from "../finance/api";
 import { loadLocal, saveLocal, syncSale } from "../finance/local";
 import { toCents } from "../finance/money";
 import type { ChannelSale } from "../finance/types";
@@ -50,6 +51,10 @@ const rowFrom = (r: Row): CentralOrder => ({
   notes: r.notes,
   orderStatus: r.order_status,
   cancelReason: r.cancel_reason,
+  productionCents: r.production_cost == null ? null : toCents(r.production_cost),
+  productionDetail: productionDetailFrom(r.production_detail),
+  stockIssue: r.stock_issue ?? null,
+  stockDeductedAt: r.stock_deducted_at ?? null,
 });
 
 function friendly(msg: string): string {
@@ -105,6 +110,10 @@ function saleToCentral(s: ChannelSale, o: Order | undefined): CentralOrder {
     notes: s.notes ?? o?.notes ?? null,
     orderStatus: o?.status ?? null,
     cancelReason: o?.cancelReason ?? null,
+    productionCents: s.productionCents ?? null,
+    productionDetail: s.productionDetail ?? null,
+    stockIssue: s.stockIssue ?? null,
+    stockDeductedAt: s.stockDeductedAt ?? null,
   };
 }
 
@@ -113,16 +122,23 @@ async function loadCentralLocal(): Promise<CentralOrder[]> {
   const data = loadLocal(); // já concilia pedidos pagos -> vendas do site
   // Espelho do trigger orders_zz_sync_fulfillment: status do pedido -> produção da venda do site
   let changed = false;
+  const toProduce: string[] = [];
   for (const s of data.sales) {
     if (s.channel !== "site") continue;
     const o = orders.find((x) => x.code === s.externalId);
     const f = o ? orderToFulfillment(o.status) : null;
     if (f && s.fulfillment !== f) {
+      if (f === "em_producao" && !s.stockDeductedAt) toProduce.push(s.id);
       s.fulfillment = f;
       changed = true;
     }
   }
   if (changed) saveLocal(data);
+  // Espelho de channel_sales_zz_production: entrou em produção -> baixa de estoque e custo real
+  if (toProduce.length) {
+    toProduce.forEach((id) => applyProductionLocal(id));
+    return loadCentralLocal();
+  }
   const byCode = new Map(orders.map((o) => [o.code, o]));
   const rows = data.sales.map((s) => saleToCentral(s, s.channel === "site" ? byCode.get(s.externalId) : undefined));
   const withSale = new Set(data.sales.filter((s) => s.channel === "site").map((s) => s.externalId));
@@ -153,6 +169,10 @@ async function loadCentralLocal(): Promise<CentralOrder[]> {
       notes: o.notes ?? null,
       orderStatus: o.status,
       cancelReason: o.cancelReason ?? null,
+      productionCents: null,
+      productionDetail: null,
+      stockIssue: null,
+      stockDeductedAt: null,
     });
   }
   return rows.sort((a, b) => b.soldAt.localeCompare(a.soldAt));
@@ -174,8 +194,10 @@ export async function setFulfillment(row: CentralOrder, f: FulfillmentStatus): P
     const data = loadLocal();
     const s = data.sales.find((x) => x.id === row.saleId);
     if (!s) return;
+    const entering = f === "em_producao" && s.fulfillment !== "em_producao" && !s.stockDeductedAt;
     s.fulfillment = f;
     saveLocal(data);
+    if (entering) applyProductionLocal(s.id);
     if (s.channel === "site" && row.orderId) {
       const next = fulfillmentToOrder(f);
       if (row.orderStatus !== next && !(next === "pago" && row.orderStatus === "aguardando_pagamento")) await updateOrderStatus(row.orderId, next);

@@ -103,6 +103,23 @@ export interface ChannelSale {
   shipDeadline?: string | null;
   notes?: string | null;
   customization?: string | null;
+  /** Custo real de produção (013): gravado quando a venda entra em produção. Só leitura no front. */
+  productionCents?: number | null;
+  productionDetail?: ProductionDetail | null;
+  stockIssue?: string | null;
+  stockDeductedAt?: string | null;
+}
+
+/** Quebra do custo real (channel_sales.production_detail), em centavos no front. */
+export interface ProductionDetail {
+  filamentoCents: number;
+  energiaCents: number;
+  maquinaCents: number;
+  falhaCents: number;
+  maoObraCents: number;
+  insumosCents: number;
+  estimado: boolean;
+  parcial: boolean;
 }
 
 export interface FinanceData {

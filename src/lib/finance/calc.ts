@@ -3,15 +3,32 @@
  * (fin_account_balances, fin_monthly_result, fin_cashflow_monthly, fin_due_next_30, fin_partner_settlement).
  * Mudou um, mude o outro. Funções puras (sem React, sem rede): testáveis no Node.
  */
-import { addDays, monthKey, monthLabel, monthStart, monthEnd } from "./money";
+import { addDays, dayOf, monthKey, monthLabel, monthStart, monthEnd } from "./money";
 import {
   CASH_KINDS,
   MARKETPLACE_KINDS,
   type Channel,
+  type ChannelSale,
   type FinCategory,
   type FinanceData,
   type FinTransaction,
 } from "./types";
+
+/**
+ * Lucro real das vendas pagas do período = líquido do canal − custo de produção (013, gravado ao entrar em produção).
+ * Outra lente, não soma com o resultado: o resultado conta a COMPRA do filamento; o lucro real conta o que cada venda consumiu.
+ */
+export function realProfit(data: FinanceData, range: DateRange) {
+  const paid = data.sales.filter((s) => s.status === "paga" && inRange(dayOf(s.soldAt), range));
+  const withCost = paid.filter((s) => s.productionCents != null);
+  const net = (s: ChannelSale) => s.grossCents - s.feeCents - s.shippingCents;
+  return {
+    lucroCents: withCost.reduce((t, s) => t + net(s) - s.productionCents!, 0),
+    custoCents: withCost.reduce((t, s) => t + s.productionCents!, 0),
+    comCusto: withCost.length,
+    semCusto: paid.length - withCost.length,
+  };
+}
 
 export interface DateRange {
   from: string;

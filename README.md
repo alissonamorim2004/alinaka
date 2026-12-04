@@ -29,6 +29,7 @@ O painel de pedidos fica em `/painel`.
    | `009_limpeza_referencias.sql` | limpeza semanal das fotos de referência órfãs (`pg_cron`) |
    | `010_permissoes_api.sql` | permissões da API nas tabelas (projetos novos do Supabase não liberam sozinhos) |
    | `011_financeiro.sql` | módulo financeiro (sócios, contas, categorias, lançamentos, recorrências, vendas por canal), bucket **privado** `comprovantes` e coluna `orders.payment_fee` |
+   | `013_custos_estoque.sql` | custos e taxas editáveis, estoque de filamento/insumos (saldo por movimento, compra vira despesa, alerta), fichas de custo, orçamentos, custo real ao entrar em produção, cores da loja pelo estoque |
    | `012_central_pedidos.sql` | central de pedidos: etapa de produção/rastreio/prazo em `channel_sales`, sincronia com `orders`, view `admin_orders`, evento `venda_nova` para o n8n, tokens do Mercado Livre (`ml_tokens`, só service role) e cron de renovação |
 
    Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
@@ -158,6 +159,7 @@ O site não manda WhatsApp. Ele manda eventos para um webhook do n8n, e o fluxo 
 | `pedido_novo` | trigger no banco (`007_avisos_n8n.sql`, via `pg_net`) | logo depois de inserir o pedido |
 | `pedido_pago` | edge function `mp-webhook` | quando o Mercado Pago aprova o pagamento |
 | `pedido_estornado` | edge function `mp-webhook` | estorno, chargeback ou cancelamento de um pagamento que já tinha pagado o pedido |
+| `estoque_baixo` | trigger em `filament_spools`/`supplies` (013) | carretel cruzou o alerta (padrão 150 g) ou insumo ficou abaixo do mínimo. Payload: `{ type, item: { tipo, id, nome, restante, unidade, limite } }` |
 | `venda_nova` | trigger em `channel_sales` (012) | venda nova de canal que não é o site (Mercado Livre, Shopee, TikTok, manual). Payload: `{ type, sale }` (sem o `raw`) |
 
 Configurar a URL do `pedido_novo` (SQL Editor). Sem ela, o trigger não faz nada e nunca atrapalha o pedido:
@@ -235,6 +237,24 @@ No modo local funciona igual, com os dados no navegador.
 - **Importar planilha**: CSV do banco/MP/planilha antiga, com prévia e escolha das colunas. Reimportar o mesmo arquivo não duplica.
 - **Exportar CSV**: em *Lançamentos*, do período e filtros da tela (abre direto no Excel).
 - Vendas de outros canais entram pela **Central de pedidos** (abaixo): Mercado Livre automático, Shopee/TikTok por planilha.
+
+## Estoque, orçamento e custo real (/painel → Estoque / Orçamento)
+
+Depende da migration `013_custos_estoque.sql`. Tudo só para admin.
+
+- **Estoque**: cadastre cada carretel (cor, cor na tela, material, peso, valor pago, quem pagou). A compra entra sozinha no financeiro
+  (categoria Filamento; insumos em Insumos). O peso só muda por movimento: **Entrada**, **Ajuste** (pese o carretel e informe o que tem)
+  e **Perda**. Abaixo de 150 g (configurável) aparece o alerta no topo do painel, o n8n recebe `estoque_baixo` e a cor some da loja.
+- **Ficha de custo** (editor de produto): peso, tempo e purga do Bambu Studio, peças por impressão, acabamento, partes em cor fixa e insumos.
+  Mostra o custo por peça e a margem do preço atual.
+- **Orçamento**: modo preciso (dados do fatiador) ou rápido (medidas + preenchimento, estimativa). Mostra o custo detalhado, o preço sugerido
+  por canal (custo ÷ (1 − taxa − margem) + tarifa fixa), o lucro no preço que você vai cobrar e as faixas B2B (10/50/100/200+).
+  Salvar (validade de 7 dias), copiar o resumo para o WhatsApp (sem custo interno) e converter em pedido (venda manual na central).
+- **Custo real**: quando um pedido entra em *Em produção*, o estoque baixa pela ficha do produto (ou pelos carretéis do orçamento) e o custo
+  fica gravado no pedido; a central e o financeiro mostram o lucro real (líquido do canal − custo). Se faltar material, nada é baixado,
+  o pedido mostra “SEM BAIXA DE ESTOQUE” e dá para tentar de novo depois de repor.
+- **Custos e taxas** (aba do Orçamento): energia, impressora, manutenção, mão de obra, falhas, margem, alerta e as taxas de cada canal
+  (valores de referência — confira nos painéis da Shopee, Mercado Livre e TikTok).
 
 ## Central de pedidos (/painel → Pedidos)
 

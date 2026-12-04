@@ -21,6 +21,7 @@ import { categories } from "../data/catalog";
 import { formatBRL, unitPriceFor } from "../lib/format";
 import { SHOW_3D_VIEWER } from "../lib/flags";
 import { LIMITS } from "../lib/limits";
+import { colorsInStock, useAvailableColors } from "../lib/useAvailableColors";
 import { useProducts } from "../lib/useProducts";
 import { waLink } from "../lib/whatsapp";
 import { useCart } from "../store/cart";
@@ -39,6 +40,7 @@ export default function ProductPage() {
   const navigate = useNavigate();
   const { products, loading } = useProducts();
   const add = useCart((s) => s.add);
+  const avail = useAvailableColors();
   const product = products.find((p) => p.slug === slug);
 
   const [quantity, setQuantity] = useState(1);
@@ -75,7 +77,9 @@ export default function ProductPage() {
 
   const c = product.customization;
   const category = categories.find((x) => x.slug === product.category);
-  const selectedColor = color ?? c.colors?.[0];
+  // Só cor com carretel em estoque (acima do alerta); sem estoque cadastrado, todas as do produto
+  const colorList = colorsInStock(c.colors, avail);
+  const selectedColor = color && colorList.some((x) => x.name === color) ? color : colorList[0]?.name;
   const unit = unitPriceFor(product, quantity);
   const total = unit * quantity;
   const textMissing = !!c.text?.required && text.trim() === "";
@@ -237,18 +241,21 @@ export default function ProductPage() {
               </div>
             )}
 
-            {c.colors && (
+            {!!c.colors?.length && !colorList.length && avail && (
+              <p className="rounded-lg bg-cream px-3 py-2 text-sm text-ink/70">As cores deste produto estão em reposição. Faça o pedido e combinamos a cor pelo WhatsApp.</p>
+            )}
+            {colorList.length > 0 && (
               <div>
                 <p className="label">Cor: <span className="text-ink">{selectedColor}</span></p>
                 <div className="flex flex-wrap gap-2">
-                  {c.colors.map((col) => (
+                  {colorList.map(({ name: col, hex }) => (
                     <button
                       key={col}
                       type="button"
                       onClick={() => setColor(col)}
                       className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition ${selectedColor === col ? "border-brand bg-brand-soft/50 text-brand" : "border-ink/15 hover:border-ink/40"}`}
                     >
-                      <span className={`h-5 w-5 rounded-full border border-ink/20 ${swatch[col] ?? "bg-ink/20"}`} />
+                      <span className={`h-5 w-5 rounded-full border border-ink/20 ${swatch[col] ?? (hex ? "" : "bg-ink/20")}`} style={swatch[col] || !hex ? undefined : { background: hex }} />
                       {col}
                       {selectedColor === col && <Check size={14} />}
                     </button>

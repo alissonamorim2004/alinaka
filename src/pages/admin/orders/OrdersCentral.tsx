@@ -6,6 +6,7 @@ import { FileUp, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { dayOf, formatCents, monthKey, todayPV } from "../../../lib/finance/money";
 import { CHANNEL_LABEL, type Channel } from "../../../lib/finance/types";
+import { notifyStockChanged } from "../../../lib/costs/api";
 import { centralLocalMode, loadCentral, setFulfillment } from "../../../lib/orders/api";
 import { OPEN_STAGES, type CentralOrder, type FulfillmentStatus } from "../../../lib/orders/types";
 import { ErrorBox, StatCard } from "../finance/ui";
@@ -68,7 +69,9 @@ export default function OrdersCentral() {
     try {
       await setFulfillment(row, f);
       // pedido do site sem venda vira venda ao sair de "novo"; recarrega para pegar o id novo
-      if (row.kind === "pedido" || row.channel === "site") await load();
+      // em produção: o banco baixou o estoque e gravou o custo real (ou o aviso)
+      if (row.kind === "pedido" || row.channel === "site" || f === "em_producao") await load();
+      if (f === "em_producao") notifyStockChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível mover o pedido");
       await load();
@@ -93,6 +96,10 @@ export default function OrdersCentral() {
       atrasados: rows.filter((r) => OPEN_STAGES.includes(r.fulfillment) && r.shipDeadline && new Date(r.shipDeadline).getTime() < now).length,
       dia: dayList.reduce((s, r) => s + r.grossCents, 0),
       mes: monthList.reduce((s, r) => s + r.grossCents, 0),
+      // Lucro real = líquido do canal − custo de produção, só das vendas do mês que já têm custo calculado
+      lucroMes: monthList.filter((r) => r.productionCents != null).reduce((s, r) => s + r.netCents - r.productionCents!, 0),
+      comCusto: monthList.filter((r) => r.productionCents != null).length,
+      semCusto: monthList.filter((r) => r.productionCents == null).length,
       diaCanais: byChannel(dayList),
       mesCanais: byChannel(monthList),
     };
@@ -129,7 +136,7 @@ export default function OrdersCentral() {
         <button onClick={load} className="btn-outline py-2"><RefreshCw size={16} /> Atualizar</button>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
         <StatCard label="Novos hoje" text={String(stats.novosHoje)} />
         <StatCard label="Em produção" text={String(stats.emProducao)} />
         <div className={`card p-4 ${stats.atrasados ? "ring-2 ring-brand" : ""}`}>
@@ -139,6 +146,8 @@ export default function OrdersCentral() {
         </div>
         <StatCard label="Faturamento hoje" cents={stats.dia} hint={channelSummary(stats.diaCanais)} />
         <StatCard label="Faturamento do mês" cents={stats.mes} hint={channelSummary(stats.mesCanais)} />
+        <StatCard label="Lucro real do mês" cents={stats.lucroMes} tone="auto"
+          hint={stats.comCusto ? `${stats.comCusto} vendas com custo${stats.semCusto ? ` · ${stats.semCusto} ainda sem (entram ao ir para produção)` : ""}` : "Aparece quando os pedidos entram em produção"} />
       </div>
 
       {!centralLocalMode && <MlPanel onImported={load} />}

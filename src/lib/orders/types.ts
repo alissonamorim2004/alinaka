@@ -2,7 +2,7 @@
  * Central de pedidos (012): uma linha por pedido, de qualquer canal (espelho da view admin_orders).
  * Dinheiro em centavos, como no financeiro.
  */
-import type { Channel, FulfillmentStatus, SaleStatus } from "../finance/types";
+import type { Channel, FulfillmentStatus, SaleStatus, ProductionDetail } from "../finance/types";
 import type { Customer, DeliveryMethod, OrderStatus } from "../../types";
 
 export type { Channel, FulfillmentStatus, SaleStatus };
@@ -42,6 +42,11 @@ export interface CentralOrder {
   notes: string | null;
   orderStatus: OrderStatus | null;
   cancelReason: string | null;
+  /** Custo real de produção (013). null = ainda não calculado ou sem ficha. */
+  productionCents: number | null;
+  productionDetail: ProductionDetail | null;
+  stockIssue: string | null;
+  stockDeductedAt: string | null;
 }
 
 export const FULFILLMENT_ORDER: FulfillmentStatus[] = ["novo", "em_producao", "pronto", "enviado", "entregue", "cancelado"];

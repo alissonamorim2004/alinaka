@@ -15,6 +15,10 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { categories, STOCK_COLORS } from "../../data/catalog";
 import { deleteProduct, fetchAllProducts, saveProduct, uploadProductFile } from "../../lib/api";
+import { loadChannelFees, loadCostSettings, loadProductCosts, loadStock, saveProductCost, type StockData } from "../../lib/costs/api";
+import type { ChannelFee, CostSettings } from "../../lib/costs/pricing";
+import { EMPTY_SHEET, type CostSheet } from "../../lib/costs/stock";
+import CostSheetCard from "./CostSheetCard";
 import { LIMITS } from "../../lib/limits";
 import { resizeImage } from "../../lib/files";
 import { formatBRL } from "../../lib/format";
@@ -82,6 +86,11 @@ export default function ProductEditor() {
   const [model, setModel] = useState<ModelInfo>({ status: "idle" });
   const [quality, setQuality] = useState(1);
   const photoInput = useRef<HTMLInputElement>(null);
+  // Ficha de custo e cores do estoque (013). Sem a migration: a ficha some e as cores voltam às padrão.
+  const [costCtx, setCostCtx] = useState<{ settings: CostSettings; fees: ChannelFee[]; stock: StockData } | null>(null);
+  const [costError, setCostError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<CostSheet | null>(null);
+  const [sheetDirty, setSheetDirty] = useState(false);
   const modelInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -96,6 +105,18 @@ export default function ProductEditor() {
         else setDraft(structuredClone(p));
       })
       .catch((e) => setError(e.message));
+  }, [id, isNew]);
+
+  useEffect(() => {
+    Promise.all([loadCostSettings(), loadChannelFees(), loadStock(), loadProductCosts()])
+      .then(([settings, fees, stock, sheets]) => {
+        setCostCtx({ settings, fees, stock });
+        setSheet(structuredClone((!isNew && id && sheets[id]) || EMPTY_SHEET));
+      })
+      .catch((e) => {
+        setCostError(e instanceof Error ? e.message : "Erro ao carregar a ficha de custo");
+        setSheet(structuredClone(EMPTY_SHEET));
+      });
   }, [id, isNew]);
 
   // Libera a URL temporária da prévia do modelo
@@ -195,6 +216,7 @@ export default function ProductEditor() {
     setError(null);
     try {
       await saveProduct(p);
+      if (sheetDirty && sheet) await saveProductCost(p.id, sheet);
       invalidateProducts();
       navigate("/painel/produtos");
     } catch (e) {
@@ -217,6 +239,12 @@ export default function ProductEditor() {
   }
 
   const tiers = draft.tiers ?? [];
+  // Cores: as dos carretéis ativos (Estoque). Sem carretel cadastrado, as padrão. Cor marcada que não está no estoque continua na lista.
+  const spoolColors = [...new Set((costCtx?.stock.spools ?? []).filter((s) => s.ativo).map((s) => s.cor.trim()))].sort((a, b) => a.localeCompare(b));
+  const colorBase = spoolColors.length ? spoolColors : STOCK_COLORS;
+  const colorOptions = [...colorBase, ...(draft.customization.colors ?? []).filter((c) => !colorBase.includes(c))];
+  const inStock = (c: string) =>
+    !spoolColors.length || (costCtx?.stock.spools ?? []).some((s) => s.ativo && s.cor.trim().toLowerCase() === c.toLowerCase() && s.pesoRestanteG > (costCtx?.settings.alertaCarretelG ?? 0));
   const setTier = (i: number, patch: Partial<PriceTier>) => set({ tiers: tiers.map((t, k) => (k === i ? { ...t, ...patch } : t)) });
   const text = draft.customization.text;
   const modelUrl = model.previewUrl ?? savedModelUrl;
@@ -316,6 +344,19 @@ export default function ProductEditor() {
             </div>
           </Card>
 
+          {sheet && (
+            <CostSheetCard
+              key={`${id}-${costCtx ? "ok" : "sem"}`}
+              sheet={sheet}
+              onChange={(s) => { setSheet(s); setSheetDirty(true); }}
+              priceReais={draft.price}
+              tiers={tiers}
+              colors={colorOptions}
+              ctx={costCtx}
+              error={costError}
+            />
+          )}
+
           <Card title="Personalização">
             <Check checked={!!text} onChange={(on) => setCustom({ text: on ? { label: "Nome", placeholder: "", maxLength: 20, required: true } : undefined })}>
               Cliente escreve um texto (nome, frase…)
@@ -338,12 +379,13 @@ export default function ProductEditor() {
             )}
             <div>
               <p className="label">Cores que o cliente pode escolher</p>
+              <p className="-mt-1 mb-2 text-xs text-ink/45">{spoolColors.length ? "Vêm dos carretéis ativos do Estoque. A loja só mostra cor com carretel acima do alerta." : "Cadastre os carretéis em Estoque para a lista seguir o que existe na prateleira."}</p>
               <div className="flex flex-wrap gap-4">
-                {STOCK_COLORS.map((c) => {
+                {colorOptions.map((c) => {
                   const list = draft.customization.colors ?? [];
                   return (
-                    <Check key={c} checked={list.includes(c)} onChange={(on) => setCustom({ colors: on ? STOCK_COLORS.filter((x) => x === c || list.includes(x)) : list.filter((x) => x !== c) })}>
-                      {c}
+                    <Check key={c} checked={list.includes(c)} onChange={(on) => setCustom({ colors: on ? colorOptions.filter((x) => x === c || list.includes(x)) : list.filter((x) => x !== c) })}>
+                      {c}{!inStock(c) && <span className="font-normal text-brand"> (sem estoque: não aparece na loja)</span>}
                     </Check>
                   );
                 })}

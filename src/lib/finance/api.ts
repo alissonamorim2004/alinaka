@@ -18,6 +18,7 @@ import {
   type FinRecurrence,
   type FinTransaction,
   type Partner,
+  type ProductionDetail,
   type TxInput,
 } from "./types";
 
@@ -142,7 +143,25 @@ const saleFrom = (r: Row): ChannelSale => ({
   shipDeadline: r.ship_deadline,
   notes: r.notes,
   customization: r.customization,
+  productionCents: r.production_cost == null ? null : toCents(r.production_cost),
+  productionDetail: productionDetailFrom(r.production_detail),
+  stockIssue: r.stock_issue ?? null,
+  stockDeductedAt: r.stock_deducted_at ?? null,
 });
+
+export function productionDetailFrom(d: Row | null | undefined): ProductionDetail | null {
+  if (!d) return null;
+  return {
+    filamentoCents: toCents(d.filamento),
+    energiaCents: toCents(d.energia),
+    maquinaCents: toCents(d.maquina),
+    falhaCents: toCents(d.falha),
+    maoObraCents: toCents(d.mao_obra),
+    insumosCents: toCents(d.insumos),
+    estimado: !!d.estimado,
+    parcial: !!d.parcial,
+  };
+}
 /** Campos opcionais só entram quando definidos: o upsert não apaga o que o painel já gravou. */
 const saleTo = (s: Omit<ChannelSale, "id">): Row => ({
   ...(s.fulfillment !== undefined && { fulfillment_status: s.fulfillment }),

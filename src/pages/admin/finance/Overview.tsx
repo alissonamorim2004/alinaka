@@ -1,6 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { accountBalances, expensesByCategory, lastMonths, overview, salesByChannel } from "../../../lib/finance/calc";
+import { accountBalances, expensesByCategory, lastMonths, overview, realProfit, salesByChannel } from "../../../lib/finance/calc";
 import { setSaleFee } from "../../../lib/finance/api";
 import { centsToInput, formatCents, formatDay, dayOf, parseMoney } from "../../../lib/finance/money";
 import { ACCOUNT_KIND_LABEL, CHANNEL_LABEL, type ChannelSale } from "../../../lib/finance/types";
@@ -15,6 +15,7 @@ export default function Overview({ data, today, reload, period, onPeriod }: Fina
 }) {
   const ov = useMemo(() => overview(data, period.range, today), [data, period.range, today]);
   const months = useMemo(() => lastMonths(data, today, 6), [data, today]);
+  const real = useMemo(() => realProfit(data, period.range), [data, period.range]);
   const expenses = useMemo(() => {
     const all = expensesByCategory(data, period.range);
     if (all.length <= 8) return all;
@@ -52,6 +53,10 @@ export default function Overview({ data, today, reload, period, onPeriod }: Fina
         <StatCard label="A receber" cents={ov.aReceber} hint={`Saldos de marketplace ${formatCents(ov.saldoMarketplaces)} + previstos ${formatCents(ov.aReceberPrevisto30)}`} />
         <StatCard label="Capital de giro" cents={ov.capitalGiro} tone="auto" hint="Caixa + a receber − a pagar 30 dias" />
         <StatCard label="Receitas do período" cents={ov.result.receitas} hint={`Custos ${formatCents(ov.result.custoProduto)} · despesas ${formatCents(ov.result.operacional + ov.result.impostos)}`} />
+        {real.comCusto + real.semCusto > 0 && (
+          <StatCard label="Lucro real das vendas" cents={real.lucroCents} tone="auto"
+            hint={real.comCusto ? `Líquido − custo de produção (${formatCents(real.custoCents)}) de ${real.comCusto} vendas${real.semCusto ? ` · ${real.semCusto} sem custo ainda` : ""}` : `${real.semCusto} vendas sem custo: aparece quando entram em produção`} />
+        )}
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">

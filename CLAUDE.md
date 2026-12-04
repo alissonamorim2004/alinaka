@@ -21,6 +21,7 @@ Páscoa, pets, decoração. Impressora: Bambu Lab A1 + AMS Lite. Filamentos em e
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # tsc + vite build — rodar antes de commitar
+npm test           # node --test: fórmula de preço e baixa de estoque (tests/*.test.ts)
 node --experimental-strip-types scripts/gen-seed.ts   # regenera supabase/migrations/002_seed_products.sql
 node --experimental-strip-types scripts/gen-caminhao-glb.ts <caminhao_montado.stl>   # public/models/caminhao-6x2.glb
 ```
@@ -55,11 +56,17 @@ src/
   lib/finance/          financeiro: types (centavos!), money (centavos, datas America/Porto_Velho), calc (mesmas contas das views
                         da 011), api (Supabase ou local), local (localStorage + espelho dos triggers), csv (importar/exportar)
   lib/connectors/       interface dos conectores de canais (NormalizedSale -> recordSale -> channel_sales). ML via edge functions; Shopee/TikTok por CSV
+  lib/costs/            pricing (custo/preço/taxas/B2B/modo rápido — puro, testado), stock (plano de baixa e ficha — puro, testado),
+                        types, api (Supabase ou local), local (localStorage + espelho dos triggers da 013)
+  lib/useAvailableColors.ts cores com carretel em estoque (available_colors) — a página do produto só mostra essas
   lib/orders/           central de pedidos: types (etapas, nextFulfillment), api (admin_orders ou espelho local, ML), marketplaceCsv
   store/cart.ts         carrinho (zustand + persist)
   components/Model3D    visualizador 3D (three.js, lazy). Peça "cabine"/"cor" segue a cor escolhida; "cabine" ganha o nome na porta
   pages/admin/          ProductsAdmin (lista) e ProductEditor (/painel/produtos/:id)
   pages/admin/finance/  /painel/financeiro/* (lazy, com Recharts): Overview, Transactions + TxForm, Due, Partners, Settings, ImportCsv
+  pages/admin/stock/    /painel/estoque (lazy): carretéis (barra de peso, filtro), insumos, entrada/ajuste/perda, histórico
+  pages/admin/quote/    /painel/orcamento (lazy): Calculator, orçamentos salvos, custos e taxas
+  pages/admin/CostSheetCard.tsx ficha de custo no ProductEditor (custo por peça e margem do preço atual)
   pages/admin/orders/   /painel (lazy): OrdersCentral (quadro kanban + filtros + números), Board, OrderDetail, ManualSale, ImportOrders, MlPanel
   components/           Layout (header vermelho com busca + barra de categorias + footer), HeroCarousel,
                         ProductCard (1 selo: DESTAQUE ou ATACADO), ProductImage, categoryIcons,
@@ -84,6 +91,10 @@ supabase/
   migrations/012_central_pedidos.sql channel_sales.fulfillment_status/tracking_code/ship_deadline/notes/customization, sincronia
                                    orders <-> channel_sales (site), view admin_orders, n8n venda_nova, ml_tokens (só service role),
                                    view ml_connection, cron ml-refresh-token a cada 5 h
+  migrations/013_custos_estoque.sql cost_settings, channel_fees, filament_spools, supplies, stock_movements (trigger de saldo),
+                                   product_costs, quotes, stock_alerts, available_colors() (anon), apply_production(),
+                                   channel_sales.production_cost/production_detail/stock_issue/stock_deducted_at, n8n estoque_baixo
+tests/                  testes Node (pricing, stock)
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
   functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> "pago" (n8n pedido_pago) ou estorno/chargeback
@@ -170,16 +181,32 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
     pagamento cancelado/estornado leva para "cancelado". Upsert de venda nunca apaga campo que não veio.
   - Token do Mercado Livre só em `ml_tokens` (sem acesso pela API pública); o navegador vê só `ml_connection` (nickname/validade).
   - A sincronia do modo local está repetida em `orders/api.ts` e `finance/local.ts`. Mudou o trigger, mude lá.
+- **Custos, estoque e orçamentos** (013 + `src/lib/costs/`):
+  - Nada fixo no código: parâmetros em `cost_settings` (1 linha) e taxas em `channel_fees` (com faixa de preço opcional [min, max)).
+  - Custo por peça = filamento + energia + máquina + falha% (sobre os três) + mão de obra (acabamento/peça) + insumos (por peça);
+    peso/tempo/purga são da impressão inteira ÷ peças. Preço sugerido = custo / (1 − taxa% − margem%) + tarifa fixa.
+    A conta está em `pricing.ts` e em `apply_production` (SQL). Mudou um, mude o outro (e os testes).
+  - Saldo de carretel/insumo só muda por `stock_movements` (trigger confere antes e dá erro claro; nunca negativo).
+    Movimento não se edita: corrige com ajuste. Entrada com custo = despesa automática (Filamento / Insumos, `external_id = estoque:<id>`).
+  - Alerta: carretel < `alerta_carretel_g` ou insumo < mínimo → `stock_alerts` (barra no topo do painel) + n8n `estoque_baixo` ao cruzar o limite.
+  - Loja: cores = cores do produto ∩ carretéis ativos acima do alerta (`available_colors`, só nome e hex). Sem carretel cadastrado, todas.
+  - Venda entra em "em_producao" → `apply_production`: baixa pela ficha (`product_costs`) ou pelo orçamento de origem (`raw.quote_id`),
+    grava `production_cost`. Faltou material: não baixa nada, custo estimado + `stock_issue`, pedido segue (botão "Baixar estoque de novo").
+    Sem ficha: custo null (não zero) e aviso. Idempotente por `stock_deducted_at`. Cancelar depois não devolve material.
+  - Lucro real = líquido do canal − custo de produção. É outra lente: o resultado do financeiro conta a compra do filamento.
+  - Ficha fica em `product_costs` (só admin), nunca em `products` (pública).
 
 ## Status atual (MVP)
 
+Estoque em `/painel/estoque`, orçamento em `/painel/orcamento` (calculadora, salvos, custos e taxas), ficha de custo no editor de produto
+e custo/lucro real por pedido (central e financeiro).
 Central de pedidos em `/painel` (quadro de todos os canais, venda manual, importação Shopee/TikTok, Mercado Livre).
 Financeiro em `/painel/financeiro` (visão geral com gráficos, lançamentos, a pagar/receber, sócios, configurações, importar CSV).
 
 Fluxo: catálogo → personalização (texto, cor, observações, fotos de referência) → carrinho → checkout → pedido salvo →
 pagamento Pix/cartão no Mercado Pago (ou WhatsApp) → webhook marca "pago" → cliente acompanha em `/acompanhar` →
 admin muda o status em `/painel` (com as fotos de referência). Orçamento B2B em `/empresas` salva em `quote_requests`.
-Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das edge functions publicadas e dos secrets (ver README); o financeiro, da 011; a central de pedidos e o Mercado Livre, da 012 + funções ml-* + secrets ML_*.
+Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das edge functions publicadas e dos secrets (ver README); o financeiro, da 011; a central de pedidos e o Mercado Livre, da 012 + funções ml-* + secrets ML_*; custos/estoque/orçamentos, da 013.
 
 ## Próximos passos (em ordem de prioridade)
 
@@ -187,7 +214,8 @@ Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das
    e inserir em `admins`, preencher `.env`.
 2. **Fotos reais**: subir pelo `/painel → Produtos` (já funciona). Hoje as imagens em `public/img` são ilustrações em SVG
    (e o render do caminhão feito no Meshy) — trocar por fotos reais das peças impressas, que convertem muito mais.
-3. **Aba de orçamentos B2B no `/painel`** (`quote_requests`, com status novo/em_contato/fechado/perdido).
+3. **Cadastrar o estoque e as fichas**: carretéis e insumos em `/painel/estoque`, ficha de custo de cada produto (peso/tempo do Bambu Studio),
+   conferir as taxas em Orçamento → Custos e taxas. Depois: pedidos B2B do `/empresas` (`quote_requests`) virarem orçamento na calculadora.
    O CRUD de produtos (fotos, galeria, modelo 3D, faixas, personalização) já está pronto.
 4. **Ligar o pagamento e os avisos**: rodar 004–009, publicar `mp-criar-preferencia`, `mp-webhook` e `limpar-referencias`, configurar secrets e o webhook
    no Mercado Pago, testar com credenciais de teste, montar os fluxos `pedido_novo`/`pedido_pago` no n8n (passo a passo no README).

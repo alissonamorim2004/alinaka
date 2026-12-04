@@ -93,6 +93,7 @@ function Card({ row, now, onOpen, onAdvance, onDragStart }: {
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {row.paymentStatus === "pendente" && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800">AGUARDANDO PAGAMENTO</span>}
         {row.paymentStatus === "reembolsada" && <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-extrabold text-brand">REEMBOLSADO</span>}
+        {row.stockIssue && !row.stockDeductedAt && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800" title={row.stockIssue}>SEM BAIXA DE ESTOQUE</span>}
         {dl && (
           <span className="flex items-center gap-1 rounded bg-brand px-1.5 py-0.5 text-[10px] font-extrabold text-white">
             {dl === "atrasado" ? <AlertTriangle size={11} /> : <Clock size={11} />}

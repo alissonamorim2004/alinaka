@@ -1,8 +1,10 @@
-import { LogOut, Moon, Package, ReceiptText, Sun, Wallet } from "lucide-react";
+import { Boxes, Calculator, LogOut, Moon, Package, ReceiptText, Sun, TriangleAlert, Wallet } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAdminTheme, useApplyAdminTheme } from "../lib/adminTheme";
+import { loadStockAlerts, STOCK_CHANGED } from "../lib/costs/api";
+import type { StockAlert } from "../lib/costs/types";
 import { supabase } from "../lib/supabase";
 import ProductEditor from "./admin/ProductEditor";
 import ProductsAdmin from "./admin/ProductsAdmin";
@@ -10,8 +12,10 @@ import ProductsAdmin from "./admin/ProductsAdmin";
 // Central de pedidos e financeiro (com Recharts) só são baixados por quem abre a aba
 const OrdersCentral = lazy(() => import("./admin/orders/OrdersCentral"));
 const FinanceAdmin = lazy(() => import("./admin/finance/FinanceAdmin"));
+const StockAdmin = lazy(() => import("./admin/stock/StockAdmin"));
+const QuoteAdmin = lazy(() => import("./admin/quote/QuoteAdmin"));
 
-export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro";
+export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro" | "estoque" | "orcamento";
 
 export default function Admin({ section = "pedidos" }: { section?: AdminSection }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -39,6 +43,8 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
       <nav className="flex flex-wrap items-center gap-2 border-b border-ink/10 pb-3">
         <NavLink to="/painel" end className={tab}><ReceiptText size={18} /> Pedidos</NavLink>
         <NavLink to="/painel/produtos" className={tab}><Package size={18} /> Produtos</NavLink>
+        <NavLink to="/painel/estoque" className={tab}><Boxes size={18} /> Estoque</NavLink>
+        <NavLink to="/painel/orcamento" className={tab}><Calculator size={18} /> Orçamento</NavLink>
         <NavLink to="/painel/financeiro" className={tab}><Wallet size={18} /> Financeiro</NavLink>
         <button type="button" onClick={toggleTheme} className="btn-outline ml-auto px-3 py-2" aria-label={dark ? "Usar modo claro" : "Usar modo escuro"} title={dark ? "Modo claro" : "Modo escuro"}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
@@ -47,6 +53,7 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
           <button onClick={() => supabase!.auth.signOut()} className="btn-outline py-2"><LogOut size={16} /> Sair</button>
         )}
       </nav>
+      <StockAlertsBar />
       {section === "pedidos" && (
         <Suspense fallback={<p className="pt-10 text-ink/50">Carregando…</p>}>
           <OrdersCentral />
@@ -54,11 +61,44 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
       )}
       {section === "produtos" && <ProductsAdmin />}
       {section === "produto" && <ProductEditor />}
+      {(section === "estoque" || section === "orcamento") && (
+        <Suspense fallback={<p className="pt-10 text-ink/50">Carregando…</p>}>
+          {section === "estoque" ? <StockAdmin /> : <QuoteAdmin />}
+        </Suspense>
+      )}
       {section === "financeiro" && (
         <Suspense fallback={<p className="pt-10 text-ink/50">Carregando…</p>}>
           <FinanceAdmin />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+/** Carretel acabando / insumo abaixo do mínimo: aparece em todas as abas do painel. Recarrega ao trocar de aba. */
+function StockAlertsBar() {
+  const { pathname } = useLocation();
+  const [alerts, setAlerts] = useState<StockAlert[]>([]);
+  useEffect(() => {
+    const load = () => loadStockAlerts().then(setAlerts).catch(() => setAlerts([])); // sem a 013: sem alerta
+    load();
+    window.addEventListener(STOCK_CHANGED, load);
+    return () => window.removeEventListener(STOCK_CHANGED, load);
+  }, [pathname]);
+  if (!alerts.length) return null;
+  const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return (
+    <div role="status" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand-soft px-4 py-2.5 text-sm text-brand">
+      <TriangleAlert size={16} className="shrink-0" />
+      <b>Estoque baixo:</b>
+      {alerts.slice(0, 6).map((a) => (
+        <span key={a.id} className="flex items-center gap-1.5">
+          {a.corHex && <span className="h-3 w-3 rounded-full ring-1 ring-ink/20" style={{ background: a.corHex }} aria-hidden />}
+          {a.nome} ({fmt(a.restante)} {a.unidade})
+        </span>
+      ))}
+      {alerts.length > 6 && <span>+{alerts.length - 6}</span>}
+      {!pathname.startsWith("/painel/estoque") && <Link to="/painel/estoque" className="ml-auto font-extrabold underline">Ver estoque</Link>}
     </div>
   );
 }
