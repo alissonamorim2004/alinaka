@@ -1,8 +1,9 @@
-import { LogOut, MessageCircle, Package, ReceiptText, RefreshCw, Wallet, X } from "lucide-react";
+import { LogOut, MessageCircle, Moon, Package, ReceiptText, RefreshCw, Sun, Wallet, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { NavLink } from "react-router-dom";
 import { DELIVERY_OPTIONS } from "../data/catalog";
+import { useAdminTheme, useApplyAdminTheme } from "../lib/adminTheme";
 import { fetchOrders, referencePhotoUrls, updateOrderStatus } from "../lib/api";
 import { formatBRL } from "../lib/format";
 import { supabase } from "../lib/supabase";
@@ -28,6 +29,8 @@ export type AdminSection = "pedidos" | "produtos" | "produto" | "financeiro";
 export default function Admin({ section = "pedidos" }: { section?: AdminSection }) {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(!!supabase);
+  const dark = useApplyAdminTheme();
+  const toggleTheme = useAdminTheme((s) => s.toggle);
 
   useEffect(() => {
     if (!supabase) return;
@@ -43,15 +46,18 @@ export default function Admin({ section = "pedidos" }: { section?: AdminSection 
   if (supabase && !session) return <Login />;
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2 rounded-lg px-4 py-2 font-extrabold transition ${isActive ? "bg-ink text-white" : "text-ink/60 hover:bg-surface"}`;
+    `flex items-center gap-2 rounded-lg px-4 py-2 font-extrabold transition ${isActive ? "bg-ink text-on-ink" : "text-ink/60 hover:bg-surface"}`;
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6">
       <nav className="flex flex-wrap items-center gap-2 border-b border-ink/10 pb-3">
         <NavLink to="/painel" end className={tab}><ReceiptText size={18} /> Pedidos</NavLink>
         <NavLink to="/painel/produtos" className={tab}><Package size={18} /> Produtos</NavLink>
         <NavLink to="/painel/financeiro" className={tab}><Wallet size={18} /> Financeiro</NavLink>
+        <button type="button" onClick={toggleTheme} className="btn-outline ml-auto px-3 py-2" aria-label={dark ? "Usar modo claro" : "Usar modo escuro"} title={dark ? "Modo claro" : "Modo escuro"}>
+          {dark ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
         {supabase && (
-          <button onClick={() => supabase!.auth.signOut()} className="btn-outline ml-auto py-2"><LogOut size={16} /> Sair</button>
+          <button onClick={() => supabase!.auth.signOut()} className="btn-outline py-2"><LogOut size={16} /> Sair</button>
         )}
       </nav>
       {section === "pedidos" && <Orders />}
@@ -147,7 +153,7 @@ function Orders() {
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${filter === s ? "bg-ink text-white" : "bg-surface text-ink/60"}`}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${filter === s ? "bg-ink text-on-ink" : "bg-surface text-ink/60"}`}
           >
             {s === "todos" ? "Todos" : STATUS[s].label}
           </button>
@@ -229,7 +235,7 @@ function PhotoZoom({ url, onClose }: { url: string; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose} role="dialog" aria-label="Foto de referência">
       <img src={url} alt="Foto de referência" className="max-h-full max-w-full rounded-lg object-contain" />
-      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/90 p-2 text-ink" aria-label="Fechar">
+      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/90 p-2 text-black" aria-label="Fechar">
         <X size={20} />
       </button>
     </div>

@@ -73,7 +73,7 @@ export default function ProductsAdmin() {
                     <span>{categories.find((c) => c.slug === p.category)?.name}</span>
                     {!p.active && <Tag cls="bg-ink/10 text-ink/70">Oculto</Tag>}
                     {p.featured && <Tag cls="bg-brand text-white">Destaque</Tag>}
-                    {p.tiers?.length ? <Tag cls="bg-ink text-white">Atacado</Tag> : null}
+                    {p.tiers?.length ? <Tag cls="bg-ink text-on-ink">Atacado</Tag> : null}
                     {p.model && <Tag cls="bg-sky-100 text-sky-800"><Box size={11} /> 3D</Tag>}
                     {(p.gallery?.length ?? 0) > 0 && <span>{(p.gallery?.length ?? 0) + 1} fotos</span>}
                   </p>

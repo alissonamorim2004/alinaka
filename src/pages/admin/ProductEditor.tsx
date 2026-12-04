@@ -363,7 +363,7 @@ export default function ProductEditor() {
                 <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-cream ring-1 ring-ink/10">
                   <FileImage src={src} alt={`Foto ${i + 1}`} />
                   {i === 0 && <span className="absolute left-1 top-1 rounded bg-brand px-1.5 py-0.5 text-[10px] font-black text-white">CAPA</span>}
-                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-ink/60 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                     <button type="button" disabled={i === 0} onClick={() => setPhotos(move(photos, i, i - 1))} className="p-1 disabled:opacity-30" aria-label="Mover para a esquerda"><ArrowLeft size={14} /></button>
                     {i !== 0 && <button type="button" onClick={() => setPhotos(move(photos, i, 0))} className="p-1" aria-label="Usar como capa" title="Usar como capa"><Star size={14} /></button>}
                     <button type="button" onClick={() => setPhotos(photos.filter((_, k) => k !== i))} className="p-1" aria-label="Remover foto"><Trash2 size={14} /></button>

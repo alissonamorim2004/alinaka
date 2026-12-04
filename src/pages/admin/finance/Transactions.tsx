@@ -113,7 +113,7 @@ export default function Transactions({ data, today, reload, period, onPeriod }: 
       <div className="mt-2 flex gap-1 overflow-x-auto no-scrollbar">
         {(["", ...Object.keys(CHANNEL_LABEL)] as (Channel | "")[]).map((c) => (
           <button key={c || "all"} onClick={() => set({ channel: c })}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${f.channel === c ? "bg-ink text-white" : "bg-surface text-ink/60 ring-1 ring-ink/5"}`}>
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${f.channel === c ? "bg-ink text-on-ink" : "bg-surface text-ink/60 ring-1 ring-ink/5"}`}>
             {c ? CHANNEL_LABEL[c] : "Todos os canais"}
           </button>
         ))}

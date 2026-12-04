@@ -100,6 +100,10 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
 - **3D desligado**: `SHOW_3D_VIEWER = false` em `src/lib/flags.ts` até termos o modelo final do caminhão. O `Model3D` continua
   carregado só por import dinâmico (o painel usa para a prévia).
 - A faixa amarela "Modo local" só aparece em desenvolvimento (`import.meta.env.DEV`).
+- **Modo escuro só no painel** (`src/lib/adminTheme.ts`, botão sol/lua ao lado do "Sair", salvo no localStorage; sem escolha, segue o
+  sistema): a classe `painel-escuro` vai no `<html>` enquanto o `/painel` está aberto e troca as variáveis de cor em `index.css`
+  (inclusive amber/emerald/sky/violet/indigo dos selos). A loja pública é sempre clara. Texto sobre `bg-ink` usa `text-on-ink`
+  (nunca `text-white`); gráficos pegam as cores do tema em `Charts.tsx`.
 
 ## Regras de negócio que não podem quebrar
 

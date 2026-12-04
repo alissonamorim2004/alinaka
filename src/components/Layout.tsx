@@ -78,7 +78,7 @@ export default function Layout() {
       )}
 
       {/* Faixa de vantagens */}
-      <div className="hidden bg-ink text-white/80 md:block">
+      <div className="hidden bg-[#1f1f1f] text-white/80 md:block">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-1.5 text-xs font-semibold">
           <span className="flex items-center gap-1.5"><Truck size={14} /> Enviamos para todo o Brasil</span>
           <span className="flex items-center gap-1.5"><CreditCard size={14} /> Pix ou cartão em até 2x</span>

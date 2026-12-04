@@ -9,7 +9,42 @@
   --color-page: #fcf2e8;
   --color-surface: #ffffff;
   --color-deal: #00a650;
+  /* texto sobre fundo bg-ink (botão/aba ativa): branco no claro, escuro no modo escuro do painel */
+  --color-on-ink: #ffffff;
   --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Modo escuro do PAINEL (src/lib/adminTheme.ts põe a classe no <html> só dentro de /painel).
+ * Troca as mesmas variáveis que as classes usam, então as telas não precisam de "dark:".
+ * Os selos/avisos coloridos (amber/emerald/sky/violet) viram fundo escuro com texto claro.
+ */
+html.painel-escuro {
+  color-scheme: dark;
+  --color-brand: #e5483a;
+  --color-brand-dark: #c93a2d;
+  --color-brand-soft: #3a1d19;
+  --color-ink: #f1ebe4;
+  --color-on-ink: #161412;
+  --color-cream: #2a2622;
+  --color-page: #161412;
+  --color-surface: #211e1b;
+  --color-deal: #3ccf86;
+  --color-amber-50: #30250f;
+  --color-amber-100: #3b2d10;
+  --color-amber-200: #5c4615;
+  --color-amber-600: #f0b13f;
+  --color-amber-800: #f5cf7a;
+  --color-amber-900: #f8dc9c;
+  --color-emerald-50: #10291f;
+  --color-emerald-100: #123323;
+  --color-emerald-800: #8ce0b5;
+  --color-sky-100: #10283b;
+  --color-sky-800: #9fd0f5;
+  --color-violet-100: #251d42;
+  --color-violet-800: #c7bcf7;
+  --color-indigo-100: #1c2147;
+  --color-indigo-800: #b8c0f8;
 }
 
 html {

@@ -26,7 +26,7 @@ export function PeriodFilter({ value, onChange }: { value: PeriodState; onChange
             key={k}
             type="button"
             onClick={() => onChange({ key: k, custom: value.custom })}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${value.key === k ? "bg-ink text-white" : "bg-surface text-ink/60 ring-1 ring-ink/5"}`}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${value.key === k ? "bg-ink text-on-ink" : "bg-surface text-ink/60 ring-1 ring-ink/5"}`}
           >
             {PERIOD_LABEL[k]}
           </button>

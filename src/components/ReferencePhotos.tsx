@@ -117,7 +117,7 @@ export default function ReferencePhotos({
             <button
               type="button"
               onClick={() => remove(p.id)}
-              className="absolute right-1 top-1 rounded-full bg-ink/70 p-0.5 text-white hover:bg-brand"
+              className="absolute right-1 top-1 rounded-full bg-black/70 p-0.5 text-white hover:bg-brand"
               aria-label="Remover foto"
             >
               <X size={14} />

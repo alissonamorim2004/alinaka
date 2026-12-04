@@ -332,7 +332,7 @@ function RecurrenceForm({ item, isNew, data, onClose, onSave, onDelete }: {
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-1 ring-1 ring-ink/10">
           {(["despesa", "receita"] as const).map((t) => (
-            <button key={t} type="button" onClick={() => setR({ ...r, type: t, categoryId: null })} className={`rounded-lg py-2 text-sm font-extrabold ${r.type === t ? "bg-ink text-white" : "text-ink/60"}`}>
+            <button key={t} type="button" onClick={() => setR({ ...r, type: t, categoryId: null })} className={`rounded-lg py-2 text-sm font-extrabold ${r.type === t ? "bg-ink text-on-ink" : "text-ink/60"}`}>
               {t === "despesa" ? "Despesa" : "Receita"}
             </button>
           ))}

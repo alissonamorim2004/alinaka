@@ -167,7 +167,7 @@ export default function TxForm({ data, initial, current, onClose, onSaved, onDup
           <div className="flex gap-1 overflow-x-auto no-scrollbar" role="radiogroup" aria-label="Tipo">
             {TYPES.map((t) => (
               <button key={t} type="button" role="radio" aria-checked={tx.type === t} onClick={() => changeType(t)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${tx.type === t ? "bg-ink text-white" : "bg-surface text-ink/60 ring-1 ring-ink/10"}`}>
+                className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-extrabold ${tx.type === t ? "bg-ink text-on-ink" : "bg-surface text-ink/60 ring-1 ring-ink/10"}`}>
                 {TX_TYPE_LABEL[t]}
               </button>
             ))}
@@ -192,7 +192,7 @@ export default function TxForm({ data, initial, current, onClose, onSaved, onDup
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-1 ring-1 ring-ink/10" role="radiogroup" aria-label="Situação">
             {(["realizado", "previsto"] as const).map((s) => (
               <button key={s} type="button" role="radio" aria-checked={tx.status === s} onClick={() => set({ status: s })}
-                className={`rounded-lg py-2 text-sm font-extrabold ${tx.status === s ? "bg-ink text-white" : "text-ink/60"}`}>
+                className={`rounded-lg py-2 text-sm font-extrabold ${tx.status === s ? "bg-ink text-on-ink" : "text-ink/60"}`}>
                 {s === "realizado" ? (tx.type === "receita" ? "Recebido" : "Pago") : "Previsto"}
               </button>
             ))}
