@@ -54,11 +54,13 @@ src/
   lib/useProducts.ts    hook do catálogo (cache em memória)
   lib/finance/          financeiro: types (centavos!), money (centavos, datas America/Porto_Velho), calc (mesmas contas das views
                         da 011), api (Supabase ou local), local (localStorage + espelho dos triggers), csv (importar/exportar)
-  lib/connectors/       interface dos conectores de canais (NormalizedSale -> recordSale -> channel_sales). Conectores NÃO implementados
+  lib/connectors/       interface dos conectores de canais (NormalizedSale -> recordSale -> channel_sales). ML via edge functions; Shopee/TikTok por CSV
+  lib/orders/           central de pedidos: types (etapas, nextFulfillment), api (admin_orders ou espelho local, ML), marketplaceCsv
   store/cart.ts         carrinho (zustand + persist)
   components/Model3D    visualizador 3D (three.js, lazy). Peça "cabine"/"cor" segue a cor escolhida; "cabine" ganha o nome na porta
   pages/admin/          ProductsAdmin (lista) e ProductEditor (/painel/produtos/:id)
   pages/admin/finance/  /painel/financeiro/* (lazy, com Recharts): Overview, Transactions + TxForm, Due, Partners, Settings, ImportCsv
+  pages/admin/orders/   /painel (lazy): OrdersCentral (quadro kanban + filtros + números), Board, OrderDetail, ManualSale, ImportOrders, MlPanel
   components/           Layout (header vermelho com busca + barra de categorias + footer), HeroCarousel,
                         ProductCard (1 selo: DESTAQUE ou ATACADO), ProductImage, categoryIcons,
                         ReferencePhotos (upload das fotos de referência), OrderTimeline (linha do tempo do pedido)
@@ -79,11 +81,17 @@ supabase/
   migrations/011_financeiro.sql    partners, fin_accounts, fin_categories, fin_recurrences, fin_transactions, channel_sales (só admin),
                                    triggers venda paga -> lançamentos e pedido pago -> channel_sales, fin_generate_recurrences(),
                                    views de saldo/resultado/fluxo/a pagar/acerto, bucket privado "comprovantes", orders.payment_fee
+  migrations/012_central_pedidos.sql channel_sales.fulfillment_status/tracking_code/ship_deadline/notes/customization, sincronia
+                                   orders <-> channel_sales (site), view admin_orders, n8n venda_nova, ml_tokens (só service role),
+                                   view ml_connection, cron ml-refresh-token a cada 5 h
   functions/_shared/mercadopago.ts buildPreference, verifySignature, paymentMatchesOrder (testável no Node)
   functions/mp-criar-preferencia   { code } -> preferência Checkout Pro -> { init_point }
   functions/mp-webhook             assinatura x-signature -> GET /v1/payments/{id} -> "pago" (n8n pedido_pago) ou estorno/chargeback
                                    -> "cancelado" + cancel_reason (n8n pedido_estornado)
   functions/limpar-referencias     cron semanal: apaga fotos de referência órfãs com mais de 7 dias (header x-cron-secret)
+  functions/_shared/mercadolivre.ts funções puras do ML (estado OAuth assinado, normalizeMlOrder, status) — testável no Node
+  functions/_shared/ml-api.ts      tokens (troca/renovação), syncOrder (pedido ML -> channel_sales)
+  functions/ml-*                   oauth-start (admin), oauth-callback, webhook (orders_v2, 200 na hora), refresh-token (cron), backfill (admin)
 ```
 
 ## Visual
@@ -155,15 +163,23 @@ preço grande em preto, parcelamento e prazo em verde (`deal`). O fundo atrás d
     Apagar só manual e importado de planilha.
   - As contas das views (011) estão repetidas em `calc.ts` e as regras dos triggers em `finance/local.ts`. Mudou um, mude os outros.
   - Importação CSV: `source = import_csv`, `external_id` = SHA-256(conta + linha + nº da repetição).
+- **Central de pedidos** (012 + `src/lib/orders/`):
+  - Etapa de produção mora em `channel_sales.fulfillment_status`. Pedido do site sincroniza com `orders.status` nos dois sentidos
+    (cada lado só atualiza o outro se o valor mudar; nunca marca "pago" um pedido aguardando pagamento a partir do quadro).
+  - Atualização vinda do canal (ML, CSV) só **avança** a etapa (`nextFulfillment`), nunca desfaz o que foi feito no quadro;
+    pagamento cancelado/estornado leva para "cancelado". Upsert de venda nunca apaga campo que não veio.
+  - Token do Mercado Livre só em `ml_tokens` (sem acesso pela API pública); o navegador vê só `ml_connection` (nickname/validade).
+  - A sincronia do modo local está repetida em `orders/api.ts` e `finance/local.ts`. Mudou o trigger, mude lá.
 
 ## Status atual (MVP)
 
+Central de pedidos em `/painel` (quadro de todos os canais, venda manual, importação Shopee/TikTok, Mercado Livre).
 Financeiro em `/painel/financeiro` (visão geral com gráficos, lançamentos, a pagar/receber, sócios, configurações, importar CSV).
 
 Fluxo: catálogo → personalização (texto, cor, observações, fotos de referência) → carrinho → checkout → pedido salvo →
 pagamento Pix/cartão no Mercado Pago (ou WhatsApp) → webhook marca "pago" → cliente acompanha em `/acompanhar` →
 admin muda o status em `/painel` (com as fotos de referência). Orçamento B2B em `/empresas` salva em `quote_requests`.
-Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das edge functions publicadas e dos secrets (ver README); o financeiro, da 011.
+Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das edge functions publicadas e dos secrets (ver README); o financeiro, da 011; a central de pedidos e o Mercado Livre, da 012 + funções ml-* + secrets ML_*.
 
 ## Próximos passos (em ordem de prioridade)
 
@@ -180,7 +196,8 @@ Pagamento, fotos, acompanhamento e avisos dependem das migrations 004–010, das
    aparecerem com foto e preço nos grupos de caminhoneiros, gerar páginas estáticas por produto no build (prerender)
    ou servir as meta tags OG por uma função no host.
 6. **Frete** para outras cidades (Melhor Envio ou Correios) — hoje é "a combinar".
-7. **Conectores Mercado Livre / Shopee / TikTok Shop** (edge function + secrets) usando `src/lib/connectors/` → `channel_sales`.
+7. **Mercado Livre**: criar o app no DevCenter e configurar ML_CLIENT_ID/ML_CLIENT_SECRET (passo a passo no README).
+   Shopee/TikTok Shop por API (hoje por CSV) quando houver volume.
 8. **Pixel Meta e TikTok** para o tráfego pago (eventos ViewContent, AddToCart, Purchase).
 9. Anti-spam no formulário B2B e no upload de fotos (Cloudflare Turnstile), página de política de privacidade (LGPD) e trocas/devoluções.
 

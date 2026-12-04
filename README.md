@@ -29,6 +29,7 @@ O painel de pedidos fica em `/painel`.
    | `009_limpeza_referencias.sql` | limpeza semanal das fotos de referência órfãs (`pg_cron`) |
    | `010_permissoes_api.sql` | permissões da API nas tabelas (projetos novos do Supabase não liberam sozinhos) |
    | `011_financeiro.sql` | módulo financeiro (sócios, contas, categorias, lançamentos, recorrências, vendas por canal), bucket **privado** `comprovantes` e coluna `orders.payment_fee` |
+   | `012_central_pedidos.sql` | central de pedidos: etapa de produção/rastreio/prazo em `channel_sales`, sincronia com `orders`, view `admin_orders`, evento `venda_nova` para o n8n, tokens do Mercado Livre (`ml_tokens`, só service role) e cron de renovação |
 
    Sem a `005` o site não consegue criar pedidos (é ela que cria a `create_order`; a `008` substitui pela versão atual).
 3. Em **Authentication → Users**, crie o usuário de vocês (e-mail e senha). Copie o UUID e rode:
@@ -157,6 +158,7 @@ O site não manda WhatsApp. Ele manda eventos para um webhook do n8n, e o fluxo 
 | `pedido_novo` | trigger no banco (`007_avisos_n8n.sql`, via `pg_net`) | logo depois de inserir o pedido |
 | `pedido_pago` | edge function `mp-webhook` | quando o Mercado Pago aprova o pagamento |
 | `pedido_estornado` | edge function `mp-webhook` | estorno, chargeback ou cancelamento de um pagamento que já tinha pagado o pedido |
+| `venda_nova` | trigger em `channel_sales` (012) | venda nova de canal que não é o site (Mercado Livre, Shopee, TikTok, manual). Payload: `{ type, sale }` (sem o `raw`) |
 
 Configurar a URL do `pedido_novo` (SQL Editor). Sem ela, o trigger não faz nada e nunca atrapalha o pedido:
 
@@ -232,8 +234,42 @@ No modo local funciona igual, com os dados no navegador.
   "Registrar acerto": pagamento direto entre sócios (aporte + retirada, sem conta) ou a empresa devolve ao sócio (retirada de uma conta).
 - **Importar planilha**: CSV do banco/MP/planilha antiga, com prévia e escolha das colunas. Reimportar o mesmo arquivo não duplica.
 - **Exportar CSV**: em *Lançamentos*, do período e filtros da tela (abre direto no Excel).
-- Conectores do Mercado Livre, Shopee e TikTok Shop **ainda não existem**: a interface está em `src/lib/connectors/`
-  (venda normalizada → `channel_sales`). Quando forem feitos, devem rodar em edge function, com o token do canal em secret.
+- Vendas de outros canais entram pela **Central de pedidos** (abaixo): Mercado Livre automático, Shopee/TikTok por planilha.
+
+## Central de pedidos (/painel → Pedidos)
+
+Quadro com todas as vendas (site, Mercado Livre, Shopee, TikTok, direto/WhatsApp, B2B) em colunas
+Novo → Em produção → Pronto → Enviado → Entregue (+ Cancelado). Arraste o card ou use o botão de avançar.
+Depende da migration `012_central_pedidos.sql`.
+
+- Pedido do site e venda do site ficam sincronizados nos dois sentidos (status do pedido ↔ etapa de produção).
+- **Venda manual**: direto/WhatsApp, B2B ou outro; com preço por faixa do catálogo. "Pago" lança no financeiro na hora;
+  "A receber" só quando você clicar em "Marcar como pago".
+- **Importar Shopee/TikTok**: relatório de pedidos em CSV, com prévia. Reimportar o mesmo arquivo só atualiza (não duplica)
+  e não desfaz etapas já avançadas no quadro.
+- Venda nova de qualquer canal que não seja o site manda o evento `venda_nova` para o n8n.
+
+### Mercado Livre
+
+1. Crie um app em <https://developers.mercadolivre.com.br/devcenter> com:
+   - **URI de redirect**: `https://<ref>.supabase.co/functions/v1/ml-oauth-callback`
+   - **URL de notificações**: `https://<ref>.supabase.co/functions/v1/ml-webhook`, tópico **orders_v2** (opcional: shipments)
+2. Secrets:
+   ```bash
+   supabase secrets set ML_CLIENT_ID=... ML_CLIENT_SECRET=... ML_REDIRECT_URI=https://<ref>.supabase.co/functions/v1/ml-oauth-callback
+   ```
+3. Publique as funções (todas com `--no-verify-jwt`; as de admin conferem o login por dentro):
+   `ml-oauth-start`, `ml-oauth-callback`, `ml-webhook`, `ml-refresh-token`, `ml-backfill`.
+4. Renovação do token (cron a cada 5 h, usa o mesmo `cron_secret` da limpeza):
+   ```sql
+   insert into public.settings (key, value) values ('ml_refresh_url', 'https://<ref>.supabase.co/functions/v1/ml-refresh-token')
+   on conflict (key) do update set value = excluded.value;
+   ```
+5. No painel: **Pedidos → Conectar Mercado Livre**, autorize, e clique em **Importar últimos 60 dias**.
+
+Como funciona: o token fica só na tabela `ml_tokens` (sem acesso pela API pública); o webhook responde 200 na hora e
+busca o pedido na API do ML em segundo plano. Taxa = `sale_fee` × quantidade; frete do vendedor pelo envio (uma vez por pacote).
+Envio "shipped"/"delivered" avança a etapa; pagamento estornado/cancelado leva para Cancelado.
 
 ## Deploy
 

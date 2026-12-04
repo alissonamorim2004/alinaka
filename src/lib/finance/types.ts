@@ -11,6 +11,8 @@ export type CategoryKind = "receita" | "despesa_operacional" | "custo_produto" |
 export type Channel = "site" | "mercadolivre" | "shopee" | "tiktok" | "direto" | "b2b" | "outro";
 export type TxSource = "manual" | "site" | "import_csv" | "mercadolivre" | "shopee" | "tiktok";
 export type SaleStatus = "pendente" | "paga" | "cancelada" | "reembolsada";
+/** Status de PRODUÇÃO da venda (central de pedidos, 012). O status acima é o do PAGAMENTO. */
+export type FulfillmentStatus = "novo" | "em_producao" | "pronto" | "enviado" | "entregue" | "cancelado";
 
 export interface Partner {
   id: string;
@@ -95,6 +97,12 @@ export interface ChannelSale {
   shippingCents: number;
   status: SaleStatus;
   raw: Record<string, unknown> | null;
+  /** Campos da central de pedidos (012). Ausente = não mexe (upsert mantém o que está no banco). */
+  fulfillment?: FulfillmentStatus;
+  trackingCode?: string | null;
+  shipDeadline?: string | null;
+  notes?: string | null;
+  customization?: string | null;
 }
 
 export interface FinanceData {

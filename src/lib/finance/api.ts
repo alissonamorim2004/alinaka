@@ -137,8 +137,19 @@ const saleFrom = (r: Row): ChannelSale => ({
   shippingCents: toCents(r.shipping_cost),
   status: r.status,
   raw: r.raw,
+  fulfillment: r.fulfillment_status,
+  trackingCode: r.tracking_code,
+  shipDeadline: r.ship_deadline,
+  notes: r.notes,
+  customization: r.customization,
 });
+/** Campos opcionais só entram quando definidos: o upsert não apaga o que o painel já gravou. */
 const saleTo = (s: Omit<ChannelSale, "id">): Row => ({
+  ...(s.fulfillment !== undefined && { fulfillment_status: s.fulfillment }),
+  ...(s.trackingCode !== undefined && { tracking_code: s.trackingCode }),
+  ...(s.shipDeadline !== undefined && { ship_deadline: s.shipDeadline }),
+  ...(s.notes !== undefined && { notes: s.notes }),
+  ...(s.customization !== undefined && { customization: s.customization }),
   channel: s.channel,
   external_id: s.externalId,
   sold_at: s.soldAt,

@@ -163,12 +163,17 @@ export function syncSale(data: FinanceData, sale: ChannelSale) {
 
 /** Upsert por (channel, externalId), como o unique da tabela. Retorna a venda gravada. */
 export function upsertSale(data: FinanceData, input: Omit<ChannelSale, "id">): ChannelSale {
+  // Campo ausente (undefined) não apaga o que já estava — igual ao upsert do Supabase.
+  const defined = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as Omit<ChannelSale, "id">;
   let sale = data.sales.find((s) => s.channel === input.channel && s.externalId === input.externalId);
-  if (sale) Object.assign(sale, input);
+  const statusChanged = !sale || sale.status !== input.status;
+  if (sale) Object.assign(sale, defined);
   else {
-    sale = { ...input, id: newId() };
+    sale = { fulfillment: "novo", ...defined, id: newId() };
     data.sales.push(sale);
   }
+  // Espelho do trigger channel_sales_cancel_fulfillment (012)
+  if (statusChanged && (sale.status === "cancelada" || sale.status === "reembolsada")) sale.fulfillment = "cancelado";
   syncSale(data, sale);
   return sale;
 }
@@ -205,6 +210,7 @@ function reconcileOrders(data: FinanceData): boolean {
       changed = true;
     } else if (o.status === "cancelado" && sale?.status === "paga") {
       sale.status = "cancelada";
+      sale.fulfillment = "cancelado";
       syncSale(data, sale);
       changed = true;
     }
